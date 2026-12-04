@@ -5,67 +5,99 @@ Assistente de escrita em inglês que observa o campo de texto onde você está d
 ## Estrutura
 
 ```
-apps/desktop/    App Tauri v2: UI em React/TS, núcleo em Rust (monitor de texto)
-services/api/    API em Go: /v1/check chama o provedor de LLM e devolve sugestões
-apps/web/        (fase 3) Next.js: landing + painel do usuário + admin
+apps/desktop/    App Tauri v2: UI em React/TS, núcleo em Rust (monitor de texto + login)
+apps/web/        Next.js: landing, painel do usuário, admin, página de conexão do app
+services/api/    API em Go + Postgres: contas, provedores, /v1/check, uso, admin
 ```
 
 ## Fases
 
-1. **Monitor passivo (atual):** o app lê o campo focado via UI Automation (Windows), espera a digitação parar e mostra as sugestões num painel. A API em Go chama o Claude.
-2. API completa: contas, Postgres, escolha de provedor (Claude/OpenAI/Gemini), chave própria opcional, registro de uso.
-3. Web: landing com download, painel do usuário, área de admin; login do desktop pelo navegador.
+1. ✅ **Monitor passivo:** o app lê o campo focado via UI Automation (Windows), espera a digitação parar e mostra as sugestões num painel.
+2. ✅ **API completa:** contas (argon2id), sessões, Postgres com migrations, Claude/OpenAI/Gemini, escolha de provedor e modelo por usuário, chave própria (BYOK) criptografada com AES-GCM, registro de uso e custo, limite de checks por minuto, endpoints de admin.
+3. ✅ **Web + login do desktop:** landing com download, painel (provedor, chaves, uso), admin (uso, provedores, usuários) e login do app pelo navegador (device code).
 4. Overlay com sublinhados nos campos e aplicar sugestão com um clique.
-5. Instaladores assinados (Windows/macOS) e auto-update. Implementação do monitor no macOS.
+5. Instaladores assinados (Windows/macOS), auto-update e monitor do macOS.
 
-## Rodando a fase 1
+## Rodando o backend (API + Postgres + web)
 
-### 1. API (WSL ou qualquer Linux/macOS)
-
-Requer Go 1.25+ (neste WSL está em `~/.local/go/bin`).
+### Com Docker
 
 ```bash
+cp .env.example .env     # preencha GRAMMISH_ENCRYPTION_KEY (openssl rand -hex 32) e seu email em GRAMMISH_ADMIN_EMAILS
+docker compose up --build
+```
+
+- Web: http://localhost:3000. Crie a conta com o email de `GRAMMISH_ADMIN_EMAILS` para virar admin.
+- API: http://localhost:8787.
+- Chaves dos provedores: no `.env` (`ANTHROPIC_API_KEY`...) ou na página Admin, que tem prioridade.
+
+### Sem Docker
+
+Requer Go 1.26+, Node 20+, pnpm e um Postgres.
+
+```bash
+# API
 cd services/api
-ant auth login                      # ou: export ANTHROPIC_API_KEY=...
-export GRAMMISH_DEV_TOKEN=$(openssl rand -hex 24)
-echo $GRAMMISH_DEV_TOKEN            # copie: o app desktop usa o mesmo valor
-go run .                            # escuta em :8787
+export DATABASE_URL=postgres://grammish:grammish@localhost:5432/grammish?sslmode=disable
+export GRAMMISH_ENCRYPTION_KEY=$(openssl rand -hex 32)   # guarde: sem ela as chaves salvas ficam ilegíveis
+export GRAMMISH_ADMIN_EMAILS=voce@exemplo.com
+export ANTHROPIC_API_KEY=...                             # ou: ant auth login
+go run .                                                 # aplica as migrations e escuta em :8787
+
+# Web (outro terminal)
+cd apps/web
+cp .env.example .env.local
+pnpm dev                                                 # http://localhost:3000
 ```
 
-Variáveis opcionais: `GRAMMISH_ADDR` (padrão `:8787`), `GRAMMISH_ANTHROPIC_MODEL` (padrão `claude-opus-5-5`; use `claude-haiku-5-5` para menor latência e custo).
+### Variáveis da API
 
-Teste rápido:
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `DATABASE_URL` | `postgres://grammish:grammish@localhost:5432/grammish` | Postgres |
+| `GRAMMISH_ENCRYPTION_KEY` | obrigatória | 64 hex (32 bytes), criptografa as chaves de API salvas |
+| `GRAMMISH_ADMIN_EMAILS` | vazio | Contas criadas com esses emails viram admin |
+| `GRAMMISH_WEB_URL` | `http://localhost:3000` | Link que o app desktop abre para login |
+| `GRAMMISH_WEB_ORIGINS` | igual a `GRAMMISH_WEB_URL` | Origens liberadas no CORS (separadas por vírgula) |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | vazio | Chave do serviço quando o admin não salvou uma |
+| `GRAMMISH_ADDR` | `:8787` | Porta |
 
-```bash
-curl -s localhost:8787/v1/check -H "Authorization: Bearer $GRAMMISH_DEV_TOKEN" \
-  -d '{"text":"I has a apple and she dont like it."}'
-```
+## App desktop (no Windows, fora do WSL)
 
-### 2. App desktop (no Windows, fora do WSL)
+O app precisa rodar nativo para enxergar as outras janelas, então não roda em Docker. Copie o repositório para uma pasta do Windows: compilar a partir de `\\wsl$\...` é lento e costuma falhar.
 
-O app precisa rodar nativo no Windows para enxergar as outras janelas. Compilar a partir de `\\wsl$\...` é lento e costuma falhar: copie o repositório para uma pasta do Windows (ou use git).
-
-Pré-requisitos no Windows: [Rust](https://rustup.rs) (toolchain MSVC + "Desktop development with C++" do Visual Studio Build Tools), Node 20+ e pnpm. O WebView2 já vem no Windows 11.
+Pré-requisitos: [Rust](https://rustup.rs) (toolchain MSVC + "Desktop development with C++" do Visual Studio Build Tools), Node 20+ e pnpm.
 
 ```powershell
-cd grammish
 pnpm install
 cd apps/desktop
-$env:GRAMMISH_DEV_TOKEN = "<o mesmo token da API>"
 $env:GRAMMISH_API_URL = "http://localhost:8787"   # o WSL2 repassa localhost para o Windows
 pnpm tauri dev
 ```
 
-Abra o Notepad, o Slack ou um campo de texto no Chrome e escreva em inglês. O painel do Grammish (sempre no topo) mostra as sugestões cerca de 1s depois que você para de digitar.
+Clique em **Sign in with the browser**, confirme o código na página que abrir, e escreva em inglês no Notepad, no Slack ou no Chrome. Para um build de produção, defina `GRAMMISH_API_URL` antes do `pnpm tauri build`: o valor fica embutido no app.
 
-## Como o monitor funciona
+## Como funciona
 
-- `apps/desktop/src-tauri/src/monitor/windows.rs`: a cada 400ms lê o elemento focado via UI Automation. Ignora campos de senha, conteúdo somente leitura e a própria janela do Grammish. Se o texto passar de 6000 caracteres, envia só o parágrafo onde está o cursor.
-- `apps/desktop/src-tauri/src/checker.rs`: debounce de 900ms, cancela a verificação em andamento quando você volta a digitar, chama `POST /v1/check` e emite os eventos `status` e `suggestions` para a UI.
-- `services/api/check.go`: o modelo devolve o trecho original e a correção, sem posições. A API localiza cada trecho no texto e calcula os offsets em UTF-16 (a unidade usada pela UI Automation e pelo JavaScript), que a fase 4 usa para sublinhar e aplicar as correções.
+- **Monitor** (`apps/desktop/src-tauri/src/monitor/windows.rs`): a cada 400ms lê o elemento focado via UI Automation. Ignora campos de senha, conteúdo somente leitura e a própria janela do Grammish. Acima de 6000 caracteres, envia só o parágrafo do cursor.
+- **Checker** (`checker.rs`): debounce de 900ms, cancela a verificação em andamento quando você volta a digitar, chama `POST /v1/check`. Se a sessão expirar, volta para a tela de login.
+- **Login** (`auth.rs` + `apps/web/src/app/device`): o app pede um código à API, abre o navegador em `/device?code=XXXX-XXXX`, o usuário logado confirma e o app recebe um token de sessão (180 dias), salvo em `session.json` na pasta de configuração do app.
+- **Roteamento** (`services/api/providers.go`): provedor e modelo do usuário, ou o padrão do admin. Usa a chave do usuário se ele salvou uma (custo registrado como $0); senão a chave do serviço salva no admin; senão a variável de ambiente.
+- **Offsets** (`services/api/check.go`): o modelo devolve trecho original e correção. A API localiza cada trecho e calcula as posições em UTF-16, a unidade da UI Automation e do JavaScript.
 
-## Limitações conhecidas (fase 1)
+## Testes
 
-- Apps se comportam de formas diferentes na UI Automation. Chrome/Edge expõem melhor os campos quando a acessibilidade está ativa (abrir `chrome://accessibility` ajuda nos testes).
-- O botão "Copy fix" só copia a correção. Aplicar direto no campo vem na fase 4.
+```bash
+cd services/api
+go test ./...                                   # unitários
+go test -tags integration ./...                 # API inteira contra um Postgres real (baixado automaticamente, sem Docker)
+```
+
+## Limitações conhecidas
+
+- Apps se comportam de formas diferentes na UI Automation. Chrome/Edge expõem melhor os campos com a acessibilidade ativa (`chrome://accessibility`).
+- "Copy fix" só copia a correção; aplicar direto no campo vem na fase 4.
+- O token do desktop fica num arquivo; mover para o cofre do sistema (Credential Manager/Keychain) é uma melhoria planejada.
+- O limite de checks por minuto é em memória: vale para uma instância da API.
+- Preços de OpenAI e Gemini começam em 0: preencha no Admin para a estimativa de custo funcionar.
 - O monitor do macOS ainda é um stub.

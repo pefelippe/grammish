@@ -1,6 +1,7 @@
 //! Polls the monitor, debounces typing, calls the Grammish API and pushes the
 //! results to the panel window as Tauri events.
 
+use crate::auth::{self, Auth};
 use crate::monitor::{self, FieldSnapshot};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -44,26 +45,11 @@ struct SuggestionsEvent {
 
 #[derive(Clone, Serialize)]
 struct StatusEvent {
-    state: &'static str, // "watching" | "checking" | "error" | "unsupported"
+    state: &'static str, // "watching" | "checking" | "error" | "unsupported" | "signed_out"
     message: String,
 }
 
-struct Config {
-    api_url: String,
-    token: String,
-}
-
-impl Config {
-    // Phase 1: read from env. Phase 3 replaces this with the browser login.
-    fn from_env() -> Self {
-        Self {
-            api_url: std::env::var("GRAMMISH_API_URL").unwrap_or_else(|_| "http://localhost:8787".into()),
-            token: std::env::var("GRAMMISH_DEV_TOKEN").unwrap_or_default(),
-        }
-    }
-}
-
-pub fn start(app: AppHandle, paused: Paused) {
+pub fn start(app: AppHandle, paused: Paused, auth: Auth) {
     let (tx, rx) = mpsc::unbounded_channel::<FieldSnapshot>();
 
     // UIA objects are thread-bound, so the monitor lives on its own thread.
@@ -93,11 +79,11 @@ pub fn start(app: AppHandle, paused: Paused) {
         }
     });
 
-    tauri::async_runtime::spawn(run_checker(app, rx));
+    tauri::async_runtime::spawn(run_checker(app, rx, auth));
 }
 
-async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>) {
-    let cfg = Config::from_env();
+async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>, auth: Auth) {
+    let url = format!("{}/v1/check", auth::api_url());
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()
@@ -122,9 +108,12 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 if last_checked.as_ref() == Some(&snap) || snap.text.split_whitespace().count() < MIN_WORDS {
                     continue;
                 }
+                let Some(token) = auth.token() else {
+                    emit_status(&app, "signed_out", String::new());
+                    continue;
+                };
                 last_checked = Some(snap.clone());
-                let (app, http) = (app.clone(), http.clone());
-                let (url, token) = (format!("{}/v1/check", cfg.api_url), cfg.token.clone());
+                let (app, http, auth, url) = (app.clone(), http.clone(), auth.clone(), url.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     emit_status(&app, "checking", snap.app.clone());
                     match check(&http, &url, &token, &snap).await {
@@ -135,7 +124,11 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                             });
                             emit_status(&app, "watching", String::new());
                         }
-                        Err(e) => emit_status(&app, "error", e),
+                        Err(CheckError::Unauthorized) => {
+                            auth.invalidate(&app);
+                            emit_status(&app, "signed_out", String::new());
+                        }
+                        Err(CheckError::Other(e)) => emit_status(&app, "error", e),
                     }
                 }));
             }
@@ -143,18 +136,31 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
     }
 }
 
-async fn check(http: &reqwest::Client, url: &str, token: &str, snap: &FieldSnapshot) -> Result<CheckResponse, String> {
+enum CheckError {
+    Unauthorized,
+    Other(String),
+}
+
+async fn check(http: &reqwest::Client, url: &str, token: &str, snap: &FieldSnapshot) -> Result<CheckResponse, CheckError> {
     let resp = http
         .post(url)
         .bearer_auth(token)
         .json(&serde_json::json!({ "text": snap.text, "app": snap.app }))
         .send()
         .await
-        .map_err(|e| format!("API unreachable: {e}"))?;
-    if !resp.status().is_success() {
-        return Err(format!("API returned {}", resp.status()));
+        .map_err(|e| CheckError::Other(format!("API unreachable: {e}")))?;
+    match resp.status() {
+        reqwest::StatusCode::UNAUTHORIZED => return Err(CheckError::Unauthorized),
+        reqwest::StatusCode::TOO_MANY_REQUESTS => return Err(CheckError::Other("too many checks, slowing down".into())),
+        s if !s.is_success() => {
+            let msg = resp.json::<serde_json::Value>().await.ok()
+                .and_then(|v| v["error"].as_str().map(String::from))
+                .unwrap_or_else(|| format!("API returned {s}"));
+            return Err(CheckError::Other(msg));
+        }
+        _ => {}
     }
-    resp.json().await.map_err(|e| format!("bad API response: {e}"))
+    resp.json().await.map_err(|e| CheckError::Other(format!("bad API response: {e}")))
 }
 
 fn emit_status(app: &AppHandle, state: &'static str, message: String) {

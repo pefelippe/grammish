@@ -22,8 +22,13 @@ interface SuggestionsEvent {
 }
 
 interface StatusEvent {
-  state: "watching" | "checking" | "error" | "unsupported";
+  state: "watching" | "checking" | "error" | "unsupported" | "signed_out";
   message: string;
+}
+
+interface Account {
+  signed_in: boolean;
+  email: string | null;
 }
 
 const KIND_LABEL: Record<Kind, string> = {
@@ -34,6 +39,72 @@ const KIND_LABEL: Record<Kind, string> = {
 };
 
 export function App() {
+  const [account, setAccount] = useState<Account | null>(null);
+  const [accountError, setAccountError] = useState("");
+
+  const loadAccount = () =>
+    invoke<Account>("get_account")
+      .then((a) => { setAccount(a); setAccountError(""); })
+      .catch((e) => setAccountError(String(e)));
+
+  useEffect(() => {
+    loadAccount();
+    const off = listen("auth", () => loadAccount());
+    return () => { off.then((f) => f()); };
+  }, []);
+
+  if (accountError && !account) {
+    return (
+      <main>
+        <h1>Grammish</h1>
+        <p className="status error">{accountError}</p>
+        <button onClick={loadAccount}>Retry</button>
+      </main>
+    );
+  }
+  if (!account) return <main><p className="status">Loading…</p></main>;
+  if (!account.signed_in) return <SignIn />;
+  return <Checker email={account.email ?? ""} />;
+}
+
+function SignIn() {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const off = listen<string>("auth_error", (e) => { setCode(""); setError(e.payload); });
+    return () => { off.then((f) => f()); };
+  }, []);
+
+  async function start() {
+    setError("");
+    try {
+      setCode(await invoke<string>("sign_in"));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  return (
+    <main className="signin">
+      <h1>Grammish</h1>
+      <p>Sign in to start checking your English in any app.</p>
+      {code ? (
+        <>
+          <p>Your browser opened. Confirm this code there:</p>
+          <p className="code">{code}</p>
+          <p className="status">Waiting for confirmation…</p>
+          <button className="ghost" onClick={start}>Open the browser again</button>
+        </>
+      ) : (
+        <button onClick={start}>Sign in with the browser</button>
+      )}
+      {error && <p className="status error">{error}</p>}
+    </main>
+  );
+}
+
+function Checker({ email }: { email: string }) {
   const [status, setStatus] = useState<StatusEvent>({ state: "watching", message: "" });
   const [result, setResult] = useState<SuggestionsEvent | null>(null);
   const [paused, setPaused] = useState(false);
@@ -65,9 +136,14 @@ export function App() {
     <main>
       <header>
         <h1>Grammish</h1>
-        <button className="ghost" onClick={togglePause}>
-          {paused ? "Resume" : "Pause"}
-        </button>
+        <div>
+          <button className="ghost" onClick={togglePause}>
+            {paused ? "Resume" : "Pause"}
+          </button>
+          <button className="ghost" onClick={() => invoke("sign_out")} title={email}>
+            Sign out
+          </button>
+        </div>
       </header>
 
       <p className={`status ${status.state}`}>{statusText(status, paused)}</p>
@@ -108,5 +184,7 @@ function statusText(s: StatusEvent, paused: boolean): string {
       return `Error: ${s.message}`;
     case "unsupported":
       return s.message;
+    case "signed_out":
+      return "Signed out";
   }
 }

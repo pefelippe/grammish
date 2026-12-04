@@ -4,3 +4,6 @@ target/
 .env
 *.local
 apps/desktop/src-tauri/gen/
+.next/
+next-env.d.ts
+*.tsbuildinfo
