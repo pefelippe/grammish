@@ -1,5 +1,5 @@
 // Typed client for the Grammish API. The session token lives in
-// localStorage; the dashboard is fully client-rendered.
+// localStorage; the admin panel is fully client-rendered.
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8787";
 
@@ -52,20 +52,21 @@ export interface User {
   created_at: string;
 }
 
-export interface Settings {
-  provider: ProviderName | "";
+export type Tone = "neutral" | "formal" | "casual";
+
+export const TONES: { id: Tone; label: string; hint: string; example: string }[] = [
+  { id: "neutral", label: "Neutral", hint: "Clear and plain. Tone is flagged only when something reads as rude.", example: "Can you send the invoice today?" },
+  { id: "formal", label: "Formal", hint: "Professional and courteous, for clients and managers.", example: "Could you please send the invoice today?" },
+  { id: "casual", label: "Casual", hint: "Friendly and relaxed, for teammates and chats.", example: "Hey, could you send the invoice today?" },
+];
+
+export interface ProviderTestResult {
+  ok: boolean;
   model: string;
-}
-
-export interface ProviderInfo {
-  name: ProviderName;
-  default_model: string;
-}
-
-export interface ApiKeyInfo {
-  provider: ProviderName;
-  last4: string;
-  created_at: string;
+  elapsed_ms: number;
+  error?: string;
+  detail?: string;
+  suggestions?: { original: string; replacement: string }[];
 }
 
 export interface UsageDay {
@@ -74,11 +75,6 @@ export interface UsageDay {
   input_tokens: number;
   output_tokens: number;
   cost_usd: number;
-}
-
-export interface AdminUser extends User {
-  checks_30d: number;
-  cost_30d: number;
 }
 
 export interface AdminProvider {

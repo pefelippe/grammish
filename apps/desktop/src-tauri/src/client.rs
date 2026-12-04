@@ -1,0 +1,218 @@
+//! Talking to the Grammish API, with no account. On first use the app
+//! registers itself as an anonymous install and keeps the token in the app
+//! config folder. The person's settings (tone, provider, model, own API key)
+//! live in the same folder and go with each request.
+
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// API base URL: baked in at build time (GRAMMISH_API_URL), overridable at
+/// run time with the same variable, localhost by default for development.
+pub fn api_url() -> String {
+    std::env::var("GRAMMISH_API_URL")
+        .ok()
+        .or_else(|| option_env!("GRAMMISH_API_URL").map(String::from))
+        .unwrap_or_else(|| "http://localhost:8787".into())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+pub const TONES: [&str; 3] = ["neutral", "formal", "casual"];
+
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Settings {
+    pub tone: String,
+    /// "" = the service's default provider.
+    pub provider: String,
+    /// "" = the provider's default model.
+    pub model: String,
+    /// The person's own API key for `provider`. Optional; sent only to the
+    /// Grammish API for the call, which passes it to the provider unsaved.
+    pub own_key: String,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), own_key: String::new() }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Install {
+    token: String,
+}
+
+/// Why a call failed, in terms the panel can show.
+pub enum ApiError {
+    Offline(String),
+    RateLimited,
+    DailyLimit(String),
+    Provider(String),
+    Other(String),
+}
+
+impl ApiError {
+    pub fn message(&self) -> String {
+        match self {
+            ApiError::Offline(_) => "Cannot reach Grammish. Check your connection.".into(),
+            ApiError::RateLimited => "Too many requests. Try again in a few seconds.".into(),
+            ApiError::DailyLimit(m) | ApiError::Provider(m) | ApiError::Other(m) => m.clone(),
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct Client {
+    http: reqwest::Client,
+    dir: Option<PathBuf>,
+    token: Arc<Mutex<Option<String>>>,
+    settings: Arc<Mutex<Settings>>,
+}
+
+impl Client {
+    pub fn load(app: &AppHandle) -> Self {
+        let dir = app.path().app_config_dir().ok();
+        let read = |name: &str| dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(name)).ok());
+        let token = read("install.json").and_then(|s| serde_json::from_str::<Install>(&s).ok()).map(|i| i.token);
+        let settings = read("settings.json").and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default();
+        Self {
+            http: reqwest::Client::builder().timeout(Duration::from_secs(60)).build().expect("http client"),
+            dir,
+            token: Arc::new(Mutex::new(token)),
+            settings: Arc::new(Mutex::new(settings)),
+        }
+    }
+
+    pub fn settings(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    pub fn save_settings(&self, app: &AppHandle, mut s: Settings) -> Result<Settings, String> {
+        if !TONES.contains(&s.tone.as_str()) {
+            return Err("Unknown tone.".into());
+        }
+        s.provider = s.provider.trim().to_string();
+        s.model = s.model.trim().to_string();
+        s.own_key = s.own_key.trim().to_string();
+        if s.provider.is_empty() {
+            s.model.clear(); // a model only makes sense with a provider
+            s.own_key.clear();
+        }
+        self.write("settings.json", &serde_json::to_string_pretty(&s).unwrap())?;
+        *self.settings.lock().unwrap() = s.clone();
+        let _ = app.emit("settings", &s);
+        Ok(s)
+    }
+
+    fn write(&self, name: &str, contents: &str) -> Result<(), String> {
+        let dir = self.dir.as_ref().ok_or("No settings folder on this computer.")?;
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        std::fs::write(dir.join(name), contents).map_err(|e| format!("Could not save settings: {e}"))
+    }
+
+    /// The install token, registering this copy of the app on first use.
+    async fn token(&self) -> Result<String, ApiError> {
+        if let Some(t) = self.token.lock().unwrap().clone() {
+            return Ok(t);
+        }
+        let resp = self.http.post(format!("{}/v1/installs", api_url())).send().await
+            .map_err(|e| ApiError::Offline(e.to_string()))?;
+        if !resp.status().is_success() {
+            return Err(error_from(resp).await);
+        }
+        let install: Install = resp.json().await.map_err(|e| ApiError::Other(format!("Bad response from Grammish: {e}")))?;
+        let _ = self.write("install.json", &serde_json::to_string(&install).unwrap());
+        *self.token.lock().unwrap() = Some(install.token.clone());
+        Ok(install.token)
+    }
+
+    /// POSTs `body` plus the saved provider, model and tone (unless the body
+    /// sets them). Registers again once if the API forgot this install.
+    pub async fn post<T: for<'de> Deserialize<'de>>(&self, path: &str, mut body: serde_json::Value) -> Result<T, ApiError> {
+        let s = self.settings();
+        if let Some(obj) = body.as_object_mut() {
+            obj.entry("tone").or_insert(s.tone.clone().into());
+            obj.insert("provider".into(), s.provider.clone().into());
+            obj.insert("model".into(), s.model.clone().into());
+        }
+        for attempt in 0..2 {
+            let token = self.token().await?;
+            let mut req = self.http.post(format!("{}{path}", api_url())).bearer_auth(token).json(&body);
+            if !s.own_key.is_empty() {
+                req = req.header("X-Provider-Key", &s.own_key);
+            }
+            let resp = req.send().await.map_err(|e| ApiError::Offline(e.to_string()))?;
+            if resp.status() == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 {
+                *self.token.lock().unwrap() = None;
+                continue;
+            }
+            if !resp.status().is_success() {
+                return Err(error_from(resp).await);
+            }
+            return resp.json().await.map_err(|e| ApiError::Other(format!("Bad response from Grammish: {e}")));
+        }
+        Err(ApiError::Other("Grammish did not accept this install.".into()))
+    }
+
+    pub async fn providers(&self) -> Result<serde_json::Value, String> {
+        let resp = self.http.get(format!("{}/v1/providers", api_url())).timeout(Duration::from_secs(10)).send().await
+            .map_err(|_| ApiError::Offline(String::new()).message())?;
+        if !resp.status().is_success() {
+            return Err(error_from(resp).await.message());
+        }
+        resp.json().await.map_err(|e| format!("Bad response from Grammish: {e}"))
+    }
+}
+
+async fn error_from(resp: reqwest::Response) -> ApiError {
+    let status = resp.status();
+    let body = resp.json::<serde_json::Value>().await.unwrap_or_default();
+    let msg = body["error"].as_str().map(String::from).unwrap_or_else(|| format!("Grammish returned {status}"));
+    match status.as_u16() {
+        429 if body["code"] == "daily_limit" => ApiError::DailyLimit(msg),
+        429 => ApiError::RateLimited,
+        502 | 503 => ApiError::Provider(msg),
+        _ => ApiError::Other(msg),
+    }
+}
+
+// ---------- commands ----------
+
+#[tauri::command]
+pub fn get_settings(client: tauri::State<'_, Client>) -> Settings {
+    client.settings()
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, client: tauri::State<'_, Client>, settings: Settings) -> Result<Settings, String> {
+    client.save_settings(&app, settings)
+}
+
+/// Changes only the tone (the panel's quick switch).
+#[tauri::command]
+pub fn set_tone(app: AppHandle, client: tauri::State<'_, Client>, tone: String) -> Result<Settings, String> {
+    let mut s = client.settings();
+    s.tone = tone;
+    client.save_settings(&app, s)
+}
+
+#[tauri::command]
+pub async fn list_providers(client: tauri::State<'_, Client>) -> Result<serde_json::Value, String> {
+    client.providers().await
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Rewrite {
+    rewrite: String,
+    summary: String,
+}
+
+/// Rewrites the whole text in the given tone.
+#[tauri::command]
+pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: String, tone: String) -> Result<Rewrite, String> {
+    client.post("/v1/rewrite", serde_json::json!({ "text": text, "app": app_name, "tone": tone })).await.map_err(|e| e.message())
+}

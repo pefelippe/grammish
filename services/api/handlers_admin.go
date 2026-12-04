@@ -9,64 +9,6 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-type adminUser struct {
-	User
-	Checks30d int     `json:"checks_30d"`
-	Cost30d   float64 `json:"cost_30d"`
-}
-
-func (s *server) handleAdminUsers(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(),
-		`select u.id, u.email, u.name, u.role, u.created_at,
-		        count(e.id)::int, coalesce(sum(e.cost_usd), 0)
-		   from users u
-		   left join usage_events e on e.user_id = u.id and e.created_at > now() - interval '30 days'
-		  group by u.id
-		  order by u.created_at desc
-		  limit 1000`)
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (adminUser, error) {
-		var u adminUser
-		return u, row.Scan(&u.ID, &u.Email, &u.Name, &u.Role, &u.CreatedAt, &u.Checks30d, &u.Cost30d)
-	})
-	if err != nil {
-		s.fail(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"users": list})
-}
-
-func (s *server) handleAdminSetRole(w http.ResponseWriter, r *http.Request) {
-	var req struct {
-		Role string `json:"role"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	if req.Role != "user" && req.Role != "admin" {
-		writeError(w, http.StatusBadRequest, "role must be user or admin")
-		return
-	}
-	id := r.PathValue("id")
-	if id == "" {
-		writeError(w, http.StatusBadRequest, "missing user id")
-		return
-	}
-	tag, err := s.db.Exec(r.Context(), `update users set role = $1 where id = $2::bigint`, req.Role, id)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid user id")
-		return
-	}
-	if tag.RowsAffected() == 0 {
-		writeError(w, http.StatusNotFound, "user not found")
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 type providerBreakdown struct {
 	Provider string  `json:"provider"`
 	Model    string  `json:"model"`
@@ -102,7 +44,20 @@ func (s *server) handleAdminUsage(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"days": days, "total": sumDays(days), "by_provider": breakdown})
+	var installs struct {
+		Total    int `json:"total"`
+		Active7d int `json:"active_7d"`
+		New7d    int `json:"new_7d"`
+	}
+	if err := s.db.QueryRow(r.Context(),
+		`select count(*)::int,
+		        count(*) filter (where last_seen_at > now() - interval '7 days')::int,
+		        count(*) filter (where created_at > now() - interval '7 days')::int
+		   from installs`).Scan(&installs.Total, &installs.Active7d, &installs.New7d); err != nil {
+		s.fail(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"days": days, "total": sumDays(days), "by_provider": breakdown, "installs": installs})
 }
 
 type adminProvider struct {

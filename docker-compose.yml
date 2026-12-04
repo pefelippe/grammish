@@ -1,4 +1,4 @@
-# Backend stack: Postgres + API + web dashboard.
+# Backend stack: Postgres + API + website (landing and admin).
 #   cp .env.example .env   # then fill in the values
 #   docker compose up --build
 # The desktop app is not containerized: it needs native OS access.
@@ -28,6 +28,7 @@ services:
       DATABASE_URL: postgres://grammish:${POSTGRES_PASSWORD:-grammish}@postgres:5432/grammish?sslmode=disable
       GRAMMISH_ENCRYPTION_KEY: ${GRAMMISH_ENCRYPTION_KEY:?set GRAMMISH_ENCRYPTION_KEY in .env (openssl rand -hex 32)}
       GRAMMISH_ADMIN_EMAILS: ${GRAMMISH_ADMIN_EMAILS:-}
+      GRAMMISH_DAILY_LIMIT: ${GRAMMISH_DAILY_LIMIT:-500}
       GRAMMISH_WEB_URL: ${PUBLIC_WEB_URL:-http://localhost:3000}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}

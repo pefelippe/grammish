@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
@@ -23,21 +22,21 @@ func NewAnthropicProvider(apiKey string) *AnthropicProvider {
 	return &AnthropicProvider{client: anthropic.NewClient(opts...)}
 }
 
-func (p *AnthropicProvider) Check(ctx context.Context, model, text string) ([]RawSuggestion, Usage, error) {
+func (p *AnthropicProvider) Generate(ctx context.Context, req GenRequest) (string, Usage, error) {
 	resp, err := p.client.Beta.Messages.New(ctx, anthropic.BetaMessageNewParams{
-		Model:     model,
-		MaxTokens: 4096,
+		Model:     req.Model,
+		MaxTokens: int64(req.MaxTokens),
 		System: []anthropic.BetaTextBlockParam{{
-			Text:         systemPrompt,
+			Text:         req.System,
 			CacheControl: anthropic.NewBetaCacheControlEphemeralParam(),
 		}},
 		Messages: []anthropic.BetaMessageParam{
-			anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(text)),
+			anthropic.NewBetaUserMessage(anthropic.NewBetaTextBlock(req.User)),
 		},
 		OutputConfig: anthropic.BetaOutputConfigParam{
 			// Low effort keeps latency down while the user types.
 			Effort: anthropic.BetaOutputConfigEffortLow,
-			Format: anthropic.BetaJSONOutputFormatParam{Schema: suggestionSchema},
+			Format: anthropic.BetaJSONOutputFormatParam{Schema: req.Schema},
 		},
 		// If a safety classifier declines, the server retries on a fallback
 		// model inside the same call.
@@ -45,7 +44,7 @@ func (p *AnthropicProvider) Check(ctx context.Context, model, text string) ([]Ra
 		Betas:     []anthropic.AnthropicBeta{anthropic.AnthropicBetaServerSideFallback2026_07_01},
 	})
 	if err != nil {
-		return nil, Usage{}, fmt.Errorf("anthropic: %w", err)
+		return "", Usage{}, fmt.Errorf("anthropic: %w", err)
 	}
 	usage := Usage{
 		InputTokens:  int(resp.Usage.InputTokens + resp.Usage.CacheReadInputTokens + resp.Usage.CacheCreationInputTokens),
@@ -53,25 +52,14 @@ func (p *AnthropicProvider) Check(ctx context.Context, model, text string) ([]Ra
 	}
 	switch resp.StopReason {
 	case anthropic.BetaStopReasonRefusal:
-		return nil, usage, nil
+		return "", usage, errRefused
 	case anthropic.BetaStopReasonMaxTokens:
-		return nil, usage, fmt.Errorf("anthropic: response hit max_tokens")
+		return "", usage, fmt.Errorf("anthropic: response hit max_tokens")
 	}
 	for _, block := range resp.Content {
 		if b, ok := block.AsAny().(anthropic.BetaTextBlock); ok {
-			s, err := parseSuggestions(b.Text)
-			return s, usage, err
+			return b.Text, usage, nil
 		}
 	}
-	return nil, usage, fmt.Errorf("anthropic: no text block in response")
-}
-
-func parseSuggestions(raw string) ([]RawSuggestion, error) {
-	var out struct {
-		Suggestions []RawSuggestion `json:"suggestions"`
-	}
-	if err := json.Unmarshal([]byte(raw), &out); err != nil {
-		return nil, fmt.Errorf("bad JSON from model: %w", err)
-	}
-	return out.Suggestions, nil
+	return "", usage, fmt.Errorf("anthropic: no text block in response")
 }

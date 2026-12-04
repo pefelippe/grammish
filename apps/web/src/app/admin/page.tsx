@@ -2,33 +2,40 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import {
-  AdminProvider, AdminUser, api, compact, PROVIDER_LABEL, ProviderBreakdown, ProviderName, UsageDay, usd,
+  AdminProvider, api, compact, PROVIDER_LABEL, ProviderBreakdown, ProviderName, ProviderTestResult, UsageDay, usd,
 } from "@/lib/api";
 import { useRequireUser } from "@/lib/auth";
 import { AppHeader, Card, DailyBars, ErrorText, Spinner, Stat } from "@/components/ui";
 
 export default function Admin() {
-  const { user, loading } = useRequireUser({ admin: true });
+  const { user, loading } = useRequireUser();
   if (loading || !user) return <><AppHeader user={user} /><Spinner /></>;
   return (
     <>
       <AppHeader user={user} />
       <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
-        <h1 className="text-2xl font-bold tracking-tight">Admin</h1>
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Admin</h1>
         <UsageOverview />
         <ProvidersCard />
-        <UsersCard currentUserId={user.id} />
       </main>
     </>
   );
 }
 
 function UsageOverview() {
-  const [data, setData] = useState<{ days: UsageDay[]; total: UsageDay; by_provider: ProviderBreakdown[] } | null>(null);
+  const [data, setData] = useState<{
+    days: UsageDay[]; total: UsageDay; by_provider: ProviderBreakdown[];
+    installs: { total: number; active_7d: number; new_7d: number };
+  } | null>(null);
   useEffect(() => { api<typeof data>("/v1/admin/usage").then(setData); }, []);
   if (!data) return null;
   return (
-    <Card title="Usage" description="All users, last 30 days. Cost is estimated from the provider prices below; checks on users' own keys cost $0.">
+    <Card title="Usage" description="Last 30 days. Cost is estimated from the provider prices below; calls made with people's own keys cost $0.">
+      <div className="mb-3 grid grid-cols-3 gap-3">
+        <Stat label="Installs" value={compact(data.installs.total)} />
+        <Stat label="Active, last 7 days" value={compact(data.installs.active_7d)} />
+        <Stat label="New, last 7 days" value={compact(data.installs.new_7d)} />
+      </div>
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Checks" value={compact(data.total.checks)} />
         <Stat label="Input tokens" value={compact(data.total.input_tokens)} />
@@ -46,7 +53,7 @@ function UsageOverview() {
               <tr key={`${b.provider}-${b.model}-${b.byok}`}>
                 <td>{PROVIDER_LABEL[b.provider] ?? b.provider}</td>
                 <td className="font-mono text-xs">{b.model}</td>
-                <td>{b.byok ? "User's" : "Service"}</td>
+                <td>{b.byok ? "Own key" : "Service"}</td>
                 <td>{compact(b.checks)}</td>
                 <td>{compact(b.input_tokens)} / {compact(b.output_tokens)}</td>
                 <td>{Math.round(b.avg_latency_ms)} ms</td>
@@ -112,6 +119,20 @@ function ProviderRow({ p, isDefault, onUpdate, onMakeDefault }: {
   const [inPrice, setInPrice] = useState(String(p.input_price));
   const [outPrice, setOutPrice] = useState(String(p.output_price));
   const [key, setKey] = useState("");
+  const [testing, setTesting] = useState(false);
+  const [test, setTest] = useState<ProviderTestResult | null>(null);
+
+  async function runTest() {
+    setTesting(true);
+    setTest(null);
+    try {
+      setTest(await api<ProviderTestResult>(`/v1/admin/providers/${p.name}/test`, { method: "POST" }));
+    } catch (err) {
+      setTest({ ok: false, model: p.default_model, elapsed_ms: 0, error: (err as Error).message });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   useEffect(() => {
     setModel(p.default_model);
@@ -141,6 +162,7 @@ function ProviderRow({ p, isDefault, onUpdate, onMakeDefault }: {
           {isDefault && <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs text-brand">default</span>}
         </div>
         <div className="flex items-center gap-2">
+          <button className="btn-ghost" onClick={runTest} disabled={testing}>{testing ? "Testing…" : "Test"}</button>
           {!isDefault && p.enabled && <button className="btn-ghost" onClick={onMakeDefault}>Make default</button>}
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={p.enabled} onChange={(e) => onUpdate({ enabled: e.target.checked })} />
@@ -148,6 +170,13 @@ function ProviderRow({ p, isDefault, onUpdate, onMakeDefault }: {
           </label>
         </div>
       </div>
+      {test && (
+        <div className={`mb-3 rounded-lg px-3 py-2 text-sm ${test.ok ? "bg-green-50 text-green-800" : "bg-red-50 text-red-700"}`}>
+          {test.ok
+            ? `Working: ${test.model} answered in ${test.elapsed_ms} ms with ${test.suggestions?.length ?? 0} suggestions (${test.suggestions?.map((s) => `${s.original} → ${s.replacement}`).join(", ")}).`
+            : `Not working: ${test.error}${test.detail ? ` — ${test.detail}` : ""}`}
+        </div>
+      )}
       <form onSubmit={save} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr]">
         <div>
           <label className="label">Default model</label>
@@ -177,49 +206,5 @@ function ProviderRow({ p, isDefault, onUpdate, onMakeDefault }: {
         </div>
       </form>
     </div>
-  );
-}
-
-function UsersCard({ currentUserId }: { currentUserId: number }) {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const load = () => api<{ users: AdminUser[] }>("/v1/admin/users").then((r) => setUsers(r.users));
-  useEffect(() => { load(); }, []);
-
-  async function setRole(id: number, role: "user" | "admin") {
-    await api(`/v1/admin/users/${id}/role`, { method: "PUT", body: { role } });
-    await load();
-  }
-
-  return (
-    <Card title="Users" description={`${users.length} accounts. Checks and cost over the last 30 days.`}>
-      <div className="overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr><th>Email</th><th>Name</th><th>Joined</th><th>Checks</th><th>Cost</th><th>Role</th></tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td>{u.email}</td>
-                <td>{u.name || "—"}</td>
-                <td>{new Date(u.created_at).toLocaleDateString()}</td>
-                <td>{compact(u.checks_30d)}</td>
-                <td>{usd(u.cost_30d)}</td>
-                <td>
-                  <select
-                    className="rounded border border-line bg-white px-2 py-1 text-sm"
-                    value={u.role} disabled={u.id === currentUserId}
-                    onChange={(e) => setRole(u.id, e.target.value as "user" | "admin")}
-                  >
-                    <option value="user">user</option>
-                    <option value="admin">admin</option>
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Card>
   );
 }

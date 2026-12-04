@@ -74,24 +74,6 @@ func hashToken(token string) []byte {
 	return h[:]
 }
 
-// newUserCode returns a short code like "KDPW-7XQM", without look-alike
-// characters, for the user to confirm in the browser.
-func newUserCode() string {
-	const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-	b := make([]byte, 8)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
-	out := make([]byte, 0, 9)
-	for i, v := range b {
-		if i == 4 {
-			out = append(out, '-')
-		}
-		out = append(out, alphabet[int(v)%len(alphabet)])
-	}
-	return string(out)
-}
-
 // --- API key encryption (AES-256-GCM) ---
 
 type sealer struct{ aead cipher.AEAD }

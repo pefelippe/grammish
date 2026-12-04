@@ -2,24 +2,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { api, ApiError, Settings, tokenStore, User } from "./api";
+import { api, ApiError, tokenStore, User } from "./api";
 
 interface MeState {
   user: User | null;
-  settings: Settings | null;
   loading: boolean;
   reload: () => Promise<void>;
 }
 
 /**
- * Loads the signed-in user. Without a valid session it redirects to /login,
+ * Loads the signed-in admin. Without a valid session it redirects to /login,
  * coming back to the current page afterwards.
  */
-export function useRequireUser(opts: { admin?: boolean } = {}): MeState {
+export function useRequireUser(): MeState {
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
-  const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
@@ -29,13 +27,8 @@ export function useRequireUser(opts: { admin?: boolean } = {}): MeState {
       return;
     }
     try {
-      const me = await api<{ user: User; settings: Settings }>("/v1/me");
-      if (opts.admin && me.user.role !== "admin") {
-        router.replace("/dashboard");
-        return;
-      }
+      const me = await api<{ user: User }>("/v1/me");
       setUser(me.user);
-      setSettings(me.settings);
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         tokenStore.clear();
@@ -46,13 +39,13 @@ export function useRequireUser(opts: { admin?: boolean } = {}): MeState {
     } finally {
       setLoading(false);
     }
-  }, [router, opts.admin]);
+  }, [router]);
 
   useEffect(() => {
     reload();
   }, [reload, pathname]);
 
-  return { user, settings, loading, reload };
+  return { user, loading, reload };
 }
 
 export async function signOut() {

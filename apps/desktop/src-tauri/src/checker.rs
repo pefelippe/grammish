@@ -1,12 +1,12 @@
 //! Polls the monitor, debounces typing, calls the Grammish API and pushes the
 //! results to the panel window as Tauri events.
 
-use crate::auth::{self, Auth};
+use crate::client::{ApiError, Client};
 use crate::monitor::{self, FieldSnapshot};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-use std::time::Duration;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter};
 use tokio::sync::mpsc;
 
@@ -14,8 +14,61 @@ const POLL_EVERY: Duration = Duration::from_millis(400);
 const DEBOUNCE: Duration = Duration::from_millis(900);
 const MIN_WORDS: usize = 3;
 
+/// Pause state: paused indefinitely, paused until a time, or running.
 #[derive(Clone, Default)]
-pub struct Paused(pub Arc<AtomicBool>);
+pub struct Paused(Arc<Mutex<PauseState>>);
+
+#[derive(Default, Clone, Copy)]
+struct PauseState {
+    paused: bool,
+    until: Option<Instant>,
+    until_epoch_ms: Option<u64>,
+}
+
+#[derive(Clone, Serialize)]
+pub struct PauseEvent {
+    paused: bool,
+    /// When a timed pause ends, in ms since the Unix epoch.
+    until_ms: Option<u64>,
+}
+
+impl Paused {
+    pub fn set(&self, app: &AppHandle, paused: bool, minutes: Option<u64>) {
+        let mut st = self.0.lock().unwrap();
+        *st = PauseState::default();
+        if paused {
+            st.paused = true;
+            if let Some(m) = minutes {
+                let d = Duration::from_secs(m * 60);
+                st.until = Some(Instant::now() + d);
+                st.until_epoch_ms = Some(now_ms() + d.as_millis() as u64);
+            }
+        }
+        let ev = PauseEvent { paused: st.paused, until_ms: st.until_epoch_ms };
+        drop(st);
+        let _ = app.emit("pause", ev);
+    }
+
+    /// True while paused; ends an expired timed pause (and tells the UI).
+    fn check(&self, app: &AppHandle) -> bool {
+        let expired = {
+            let st = self.0.lock().unwrap();
+            if !st.paused {
+                return false;
+            }
+            matches!(st.until, Some(t) if Instant::now() >= t)
+        };
+        if expired {
+            self.set(app, false, None);
+            return false;
+        }
+        true
+    }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Suggestion {
@@ -33,6 +86,10 @@ pub struct Suggestion {
 struct CheckResponse {
     suggestions: Vec<Suggestion>,
     elapsed_ms: u64,
+    #[serde(default)]
+    provider: String,
+    #[serde(default)]
+    model: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -41,31 +98,51 @@ struct SuggestionsEvent {
     text: String,
     suggestions: Vec<Suggestion>,
     elapsed_ms: u64,
+    provider: String,
+    model: String,
+    session: SessionStats,
+}
+
+/// Counters for the current app session, shown on the "all good" screen.
+#[derive(Clone, Serialize, Default)]
+struct SessionStats {
+    checks: u32,
+    suggestions: u32,
+    apps: u32,
+}
+
+#[derive(Default)]
+struct Session {
+    checks: u32,
+    suggestions: u32,
+    apps: HashSet<String>,
 }
 
 #[derive(Clone, Serialize)]
 struct StatusEvent {
-    state: &'static str, // "watching" | "checking" | "error" | "unsupported" | "signed_out"
+    /// "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
+    /// | "error" | "unsupported" | "daily_limit"
+    state: &'static str,
     message: String,
 }
 
-pub fn start(app: AppHandle, paused: Paused, auth: Auth) {
+pub fn start(app: AppHandle, paused: Paused, client: Client) {
     let (tx, rx) = mpsc::unbounded_channel::<FieldSnapshot>();
 
     // UIA objects are thread-bound, so the monitor lives on its own thread.
-    let status_app = app.clone();
+    let mon_app = app.clone();
     std::thread::spawn(move || {
         let mon = match monitor::create() {
             Ok(m) => m,
             Err(e) => {
-                emit_status(&status_app, "unsupported", e);
+                emit_status(&mon_app, "unsupported", e);
                 return;
             }
         };
         let mut last: Option<FieldSnapshot> = None;
         loop {
             std::thread::sleep(POLL_EVERY);
-            if paused.0.load(Ordering::Relaxed) {
+            if paused.check(&mon_app) {
                 continue;
             }
             if let Some(snap) = mon.snapshot() {
@@ -79,15 +156,11 @@ pub fn start(app: AppHandle, paused: Paused, auth: Auth) {
         }
     });
 
-    tauri::async_runtime::spawn(run_checker(app, rx, auth));
+    tauri::async_runtime::spawn(run_checker(app, rx, client));
 }
 
-async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>, auth: Auth) {
-    let url = format!("{}/v1/check", auth::api_url());
-    let http = reqwest::Client::builder()
-        .timeout(Duration::from_secs(30))
-        .build()
-        .expect("http client");
+async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>, client: Client) {
+    let session = Arc::new(Mutex::new(Session::default()));
     let mut pending: Option<FieldSnapshot> = None;
     let mut in_flight: Option<tauri::async_runtime::JoinHandle<()>> = None;
     let mut last_checked: Option<FieldSnapshot> = None;
@@ -108,27 +181,38 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 if last_checked.as_ref() == Some(&snap) || snap.text.split_whitespace().count() < MIN_WORDS {
                     continue;
                 }
-                let Some(token) = auth.token() else {
-                    emit_status(&app, "signed_out", String::new());
+                // Text that is not English never leaves the computer.
+                if !is_english(&snap.text) {
+                    last_checked = Some(snap);
                     continue;
-                };
+                }
                 last_checked = Some(snap.clone());
-                let (app, http, auth, url) = (app.clone(), http.clone(), auth.clone(), url.clone());
+                let (app, client, session) = (app.clone(), client.clone(), session.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     emit_status(&app, "checking", snap.app.clone());
-                    match check(&http, &url, &token, &snap).await {
+                    let resp: Result<CheckResponse, ApiError> =
+                        client.post("/v1/check", serde_json::json!({ "text": snap.text, "app": snap.app })).await;
+                    match resp {
                         Ok(resp) => {
+                            let stats = {
+                                let mut s = session.lock().unwrap();
+                                s.checks += 1;
+                                s.suggestions += resp.suggestions.len() as u32;
+                                if !snap.app.is_empty() { s.apps.insert(snap.app.clone()); }
+                                SessionStats { checks: s.checks, suggestions: s.suggestions, apps: s.apps.len() as u32 }
+                            };
                             let _ = app.emit("suggestions", SuggestionsEvent {
                                 app: snap.app, text: snap.text,
                                 suggestions: resp.suggestions, elapsed_ms: resp.elapsed_ms,
+                                provider: resp.provider, model: resp.model, session: stats,
                             });
                             emit_status(&app, "watching", String::new());
                         }
-                        Err(CheckError::Unauthorized) => {
-                            auth.invalidate(&app);
-                            emit_status(&app, "signed_out", String::new());
-                        }
-                        Err(CheckError::Other(e)) => emit_status(&app, "error", e),
+                        Err(ApiError::Offline(e)) => emit_status(&app, "offline", e),
+                        Err(ApiError::RateLimited) => emit_status(&app, "rate_limited", String::new()),
+                        Err(ApiError::DailyLimit(e)) => emit_status(&app, "daily_limit", e),
+                        Err(ApiError::Provider(e)) => emit_status(&app, "provider_error", e),
+                        Err(ApiError::Other(e)) => emit_status(&app, "error", e),
                     }
                 }));
             }
@@ -136,32 +220,28 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
     }
 }
 
-enum CheckError {
-    Unauthorized,
-    Other(String),
+/// False only when the text is confidently another language; short or
+/// mixed text counts as English and is checked.
+fn is_english(text: &str) -> bool {
+    match whatlang::detect(text) {
+        Some(info) if info.is_reliable() => info.lang() == whatlang::Lang::Eng,
+        _ => true,
+    }
 }
 
-async fn check(http: &reqwest::Client, url: &str, token: &str, snap: &FieldSnapshot) -> Result<CheckResponse, CheckError> {
-    let resp = http
-        .post(url)
-        .bearer_auth(token)
-        .json(&serde_json::json!({ "text": snap.text, "app": snap.app }))
-        .send()
-        .await
-        .map_err(|e| CheckError::Other(format!("API unreachable: {e}")))?;
-    match resp.status() {
-        reqwest::StatusCode::UNAUTHORIZED => return Err(CheckError::Unauthorized),
-        reqwest::StatusCode::TOO_MANY_REQUESTS => return Err(CheckError::Other("too many checks, slowing down".into())),
-        s if !s.is_success() => {
-            let msg = resp.json::<serde_json::Value>().await.ok()
-                .and_then(|v| v["error"].as_str().map(String::from))
-                .unwrap_or_else(|| format!("API returned {s}"));
-            return Err(CheckError::Other(msg));
-        }
-        _ => {}
+#[cfg(test)]
+mod tests {
+    use super::is_english;
+
+    #[test]
+    fn detects_language() {
+        assert!(is_english("I has went to the meeting yesterday and we discussed the new budget."));
+        assert!(!is_english("Ontem eu fui na reunião e a gente discutiu o orçamento novo do projeto."));
+        assert!(!is_english("Ayer fui a la reunión y hablamos sobre el nuevo presupuesto del proyecto."));
     }
-    resp.json().await.map_err(|e| CheckError::Other(format!("bad API response: {e}")))
 }
+
+
 
 fn emit_status(app: &AppHandle, state: &'static str, message: String) {
     let _ = app.emit("status", StatusEvent { state, message });

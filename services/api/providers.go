@@ -44,75 +44,66 @@ var providerFactory = newProvider
 
 var errNoKey = errors.New("provider has no API key configured")
 
-// route is everything needed to run one check for one user.
+// route is everything needed to run one call.
 type route struct {
 	provider    string
 	model       string
 	apiKey      string
-	byok        bool
+	byok        bool // the person's own key, sent with the request and never stored
 	inputPrice  float64
 	outputPrice float64
 }
 
-// resolveRoute picks the user's provider and model (or the defaults) and the
-// key to use: the user's own key if they stored one, else the house key.
-func (s *server) resolveRoute(ctx context.Context, userID int64) (*route, error) {
-	var userProvider *string
-	var userModel string
-	err := s.db.QueryRow(ctx, `select provider, model from user_settings where user_id = $1`, userID).
-		Scan(&userProvider, &userModel)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return nil, err
-	}
+// routeRequest is what the desktop app asks for: all optional.
+type routeRequest struct {
+	Provider string // "" = the admin's default provider
+	Model    string // "" = that provider's default model
+	OwnKey   string // the person's own API key for that provider
+}
 
-	var defaultProvider string
-	if err := s.db.QueryRow(ctx, `select value from app_settings where key = 'default_provider'`).Scan(&defaultProvider); err != nil {
-		return nil, err
+// resolveRoute picks the provider and model the app asked for (or the
+// defaults) and the key to use: the person's own key if sent, else the
+// service key saved in the admin panel, else the environment variable.
+func (s *server) resolveRoute(ctx context.Context, req routeRequest) (*route, error) {
+	name := req.Provider
+	if name == "" {
+		if err := s.db.QueryRow(ctx, `select value from app_settings where key = 'default_provider'`).Scan(&name); err != nil {
+			return nil, err
+		}
 	}
-
-	name := defaultProvider
-	if userProvider != nil && *userProvider != "" {
-		name = *userProvider
-	}
-
 	rt := &route{provider: name}
 	var enabled bool
 	var houseKey []byte
-	err = s.db.QueryRow(ctx,
+	err := s.db.QueryRow(ctx,
 		`select enabled, default_model, api_key_enc, input_price, output_price from providers where name = $1`, name,
 	).Scan(&enabled, &rt.model, &houseKey, &rt.inputPrice, &rt.outputPrice)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, errUnknownProvider
+	}
 	if err != nil {
 		return nil, fmt.Errorf("load provider %s: %w", name, err)
 	}
+	if req.Model != "" {
+		rt.model = req.Model
+	}
+	if req.OwnKey != "" {
+		rt.apiKey, rt.byok = req.OwnKey, true
+		return rt, nil // the person pays: allowed even if the admin disabled the provider
+	}
 	if !enabled {
-		return nil, fmt.Errorf("provider %s is disabled", name)
+		return nil, fmt.Errorf("%s is not available without your own API key", name)
 	}
-	if userProvider != nil && *userProvider == name && userModel != "" {
-		rt.model = userModel
-	}
-
-	var userKey []byte
-	err = s.db.QueryRow(ctx, `select key_enc from user_api_keys where user_id = $1 and provider = $2`, userID, name).Scan(&userKey)
-	switch {
-	case err == nil:
-		rt.apiKey, err = s.sealer.open(userKey)
-		if err != nil {
-			return nil, fmt.Errorf("decrypt user key: %w", err)
+	if houseKey != nil {
+		if rt.apiKey, err = s.sealer.open(houseKey); err != nil {
+			return nil, fmt.Errorf("decrypt house key: %w", err)
 		}
-		rt.byok = true
-	case errors.Is(err, pgx.ErrNoRows):
-		if houseKey != nil {
-			if rt.apiKey, err = s.sealer.open(houseKey); err != nil {
-				return nil, fmt.Errorf("decrypt house key: %w", err)
-			}
-		} else {
-			rt.apiKey = os.Getenv(envKeyFallback[name])
-		}
-	default:
-		return nil, err
+	} else {
+		rt.apiKey = os.Getenv(envKeyFallback[name])
 	}
 	return rt, nil
 }
+
+var errUnknownProvider = errors.New("unknown provider")
 
 // cost estimates the USD cost of one call; zero when the user's key paid.
 func (rt *route) cost(u Usage) float64 {

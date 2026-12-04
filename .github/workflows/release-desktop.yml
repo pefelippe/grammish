@@ -1,0 +1,46 @@
+# Builds the Windows installer and publishes it as a GitHub release.
+# Trigger: push a tag like v0.1.0, or run it by hand from the Actions tab.
+# Set the repository variable GRAMMISH_API_URL to the public API address:
+# it is baked into the app at build time (localhost when unset).
+name: Release desktop
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GRAMMISH_API_URL: ${{ vars.GRAMMISH_API_URL }}
+        with:
+          projectPath: apps/desktop
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: Grammish ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseBody: Windows installer for Grammish. Download the .msi (or the -setup.exe), run it, then sign in with the browser.
+          releaseDraft: false
+          prerelease: true

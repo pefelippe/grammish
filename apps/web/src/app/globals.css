@@ -1,12 +1,23 @@
 @import "tailwindcss";
 
+/* Tokens from /DESIGN.md */
 @theme {
-  --color-brand: #1971c2;
-  --color-ink: #1c1f24;
+  --color-brand: #1d5fd6;
+  --color-brand-hover: #174db0;
+  --color-brand-tint: #e8f0fd;
+  --color-ink: #16181d;
+  --color-ink-soft: #4a4f5a;
   --color-muted: #6b7280;
-  --color-line: #e5e7eb;
-  --color-canvas: #f8fafc;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-line: #e7e4dd;
+  --color-canvas: #fbfaf7;
+  --color-spelling: #c42a5e;
+  --color-grammar: #c2510a;
+  --color-clarity: #1d5fd6;
+  --color-tone: #6741d9;
+  --color-success: #1f7a4d;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
 body {
@@ -15,16 +26,16 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand/90 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium transition hover:bg-gray-50 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-line bg-white px-4 py-2 text-sm font-semibold transition hover:bg-gray-50 disabled:opacity-50;
   }
   .btn-ghost {
     @apply rounded-md px-2 py-1 text-sm text-muted transition hover:bg-gray-100 hover:text-ink;
   }
   .input {
-    @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
+    @apply w-full rounded-[10px] border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20;
   }
   .label {
     @apply mb-1 block text-sm font-medium;
@@ -39,3 +50,97 @@ body {
     @apply border-b border-line py-2 tabular-nums;
   }
 }
+
+.wave {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+/* Smooth scrolling for in-page links (header nav, footer), off for people who ask for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
+/* ---------- landing motion ---------- */
+
+/* Sections fade up as they enter the screen. Pure CSS (scroll-driven
+   animation): where unsupported, or with reduced motion, they just show. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .reveal {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+@keyframes reveal {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Header link for the section in view */
+.nav-link { position: relative; }
+.nav-link[aria-current]::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 2px; border-radius: 2px;
+  background: var(--color-brand);
+}
+
+/* Hero demo */
+.demo-caret {
+  display: inline-block; width: 2px; height: 1.15em; margin-left: 1px; vertical-align: -0.2em;
+  background: var(--color-brand); animation: caret 1s steps(1) infinite;
+}
+@keyframes caret { 50% { opacity: 0; } }
+.demo-flag { animation: flag-in 400ms ease-out; }
+@keyframes flag-in { from { text-decoration-color: transparent; } }
+.demo-fixed { border-radius: 4px; animation: fixed-in 1.2s ease-out; }
+@keyframes fixed-in { from { background: var(--color-brand-tint); } }
+.demo-card { animation: card-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Tone demo: the rewrite fades in on each switch */
+.tone-swap { animation: swap 280ms ease-out; }
+@keyframes swap { from { opacity: 0; transform: translateY(4px); } }
+
+/* FAQ: answers open smoothly where the browser can animate to auto height */
+@supports (interpolate-size: allow-keywords) {
+  .faq { interpolate-size: allow-keywords; }
+  .faq::details-content {
+    block-size: 0; overflow: hidden;
+    transition: block-size 300ms ease, content-visibility 300ms allow-discrete;
+  }
+  .faq[open]::details-content { block-size: auto; }
+}
+
+/* Cards lift on hover */
+.lift { transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 250ms; }
+.lift:hover { transform: translateY(-4px); box-shadow: 0 24px 44px -26px rgba(22, 24, 29, 0.35); }
+
+/* Apps strip scrolls on its own; the list is rendered twice for a seamless loop */
+.marquee { display: flex; gap: 56px; width: max-content; animation: marquee 32s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+/* Small looping illustrations in "How it works" */
+.bar-fill { animation: fill 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+@keyframes fill { 0% { width: 0; } 70%, 100% { width: 100%; } }
+.pulse { animation: pulse 2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.35; } }
+.loop-wave { animation: loop-wave 5s infinite both; }
+@keyframes loop-wave { 0%, 20% { text-decoration-color: transparent; } 28%, 85% {} 95%, 100% { text-decoration-color: transparent; } }
+.loop-card { animation: loop-card 5s infinite both; }
+@keyframes loop-card { 0%, 28% { opacity: 0; transform: translateY(8px); } 36%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .demo-caret, .demo-flag, .demo-fixed, .demo-card, .tone-swap, .marquee, .bar-fill, .pulse, .loop-wave, .loop-card { animation: none; }
+  .lift, .lift:hover { transition: none; transform: none; }
+  .faq::details-content { transition: none; }
+}
+
+/* "Make it yours" step: the selected tone glides in */
+.tone-pick { background: #fff; color: var(--color-ink); box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12); animation: tone-pick 4s ease-in-out infinite; }
+@keyframes tone-pick { 0%, 100% { transform: translateX(-100%); } 35%, 65% { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tone-pick { animation: none; } }

@@ -15,19 +15,20 @@ var llmHTTP = &http.Client{Timeout: 60 * time.Second}
 // OpenAIProvider calls the Chat Completions API with a strict JSON schema.
 type OpenAIProvider struct{ apiKey string }
 
-func (p *OpenAIProvider) Check(ctx context.Context, model, text string) ([]RawSuggestion, Usage, error) {
+func (p *OpenAIProvider) Generate(ctx context.Context, req GenRequest) (string, Usage, error) {
 	body := map[string]any{
-		"model": model,
+		"model": req.Model,
 		"messages": []map[string]string{
-			{"role": "system", "content": systemPrompt},
-			{"role": "user", "content": text},
+			{"role": "system", "content": req.System},
+			{"role": "user", "content": req.User},
 		},
+		"max_completion_tokens": req.MaxTokens,
 		"response_format": map[string]any{
 			"type": "json_schema",
 			"json_schema": map[string]any{
-				"name":   "suggestions",
+				"name":   req.SchemaName,
 				"strict": true,
-				"schema": suggestionSchema,
+				"schema": req.Schema,
 			},
 		},
 	}
@@ -37,6 +38,7 @@ func (p *OpenAIProvider) Check(ctx context.Context, model, text string) ([]RawSu
 				Content string `json:"content"`
 				Refusal string `json:"refusal"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage struct {
 			PromptTokens     int `json:"prompt_tokens"`
@@ -45,30 +47,33 @@ func (p *OpenAIProvider) Check(ctx context.Context, model, text string) ([]RawSu
 	}
 	headers := map[string]string{"Authorization": "Bearer " + p.apiKey}
 	if err := postJSON(ctx, "https://api.openai.com/v1/chat/completions", headers, body, &resp); err != nil {
-		return nil, Usage{}, fmt.Errorf("openai: %w", err)
+		return "", Usage{}, fmt.Errorf("openai: %w", err)
 	}
 	usage := Usage{InputTokens: resp.Usage.PromptTokens, OutputTokens: resp.Usage.CompletionTokens}
 	if len(resp.Choices) == 0 {
-		return nil, usage, fmt.Errorf("openai: no choices")
+		return "", usage, fmt.Errorf("openai: no choices")
 	}
-	msg := resp.Choices[0].Message
-	if msg.Refusal != "" {
-		return nil, usage, nil
+	c := resp.Choices[0]
+	if c.Message.Refusal != "" {
+		return "", usage, errRefused
 	}
-	s, err := parseSuggestions(msg.Content)
-	return s, usage, err
+	if c.FinishReason == "length" {
+		return "", usage, fmt.Errorf("openai: response hit max tokens")
+	}
+	return c.Message.Content, usage, nil
 }
 
 // GeminiProvider calls generateContent with a JSON response schema.
 type GeminiProvider struct{ apiKey string }
 
-func (p *GeminiProvider) Check(ctx context.Context, model, text string) ([]RawSuggestion, Usage, error) {
+func (p *GeminiProvider) Generate(ctx context.Context, req GenRequest) (string, Usage, error) {
 	body := map[string]any{
-		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": systemPrompt}}},
-		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": text}}}},
+		"systemInstruction": map[string]any{"parts": []map[string]string{{"text": req.System}}},
+		"contents":          []map[string]any{{"role": "user", "parts": []map[string]string{{"text": req.User}}}},
 		"generationConfig": map[string]any{
 			"responseMimeType":   "application/json",
-			"responseJsonSchema": suggestionSchema,
+			"responseJsonSchema": req.Schema,
+			"maxOutputTokens":    req.MaxTokens,
 		},
 	}
 	var resp struct {
@@ -80,21 +85,30 @@ func (p *GeminiProvider) Check(ctx context.Context, model, text string) ([]RawSu
 			} `json:"content"`
 			FinishReason string `json:"finishReason"`
 		} `json:"candidates"`
+		PromptFeedback struct {
+			BlockReason string `json:"blockReason"`
+		} `json:"promptFeedback"`
 		UsageMetadata struct {
 			PromptTokenCount     int `json:"promptTokenCount"`
 			CandidatesTokenCount int `json:"candidatesTokenCount"`
 		} `json:"usageMetadata"`
 	}
-	url := "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent"
+	url := "https://generativelanguage.googleapis.com/v1beta/models/" + req.Model + ":generateContent"
 	if err := postJSON(ctx, url, map[string]string{"x-goog-api-key": p.apiKey}, body, &resp); err != nil {
-		return nil, Usage{}, fmt.Errorf("gemini: %w", err)
+		return "", Usage{}, fmt.Errorf("gemini: %w", err)
 	}
 	usage := Usage{InputTokens: resp.UsageMetadata.PromptTokenCount, OutputTokens: resp.UsageMetadata.CandidatesTokenCount}
-	if len(resp.Candidates) == 0 || len(resp.Candidates[0].Content.Parts) == 0 {
-		return nil, usage, nil // blocked by safety settings or empty
+	if resp.PromptFeedback.BlockReason != "" || len(resp.Candidates) == 0 {
+		return "", usage, errRefused
 	}
-	s, err := parseSuggestions(resp.Candidates[0].Content.Parts[0].Text)
-	return s, usage, err
+	c := resp.Candidates[0]
+	if c.FinishReason == "MAX_TOKENS" {
+		return "", usage, fmt.Errorf("gemini: response hit max tokens")
+	}
+	if c.FinishReason == "SAFETY" || len(c.Content.Parts) == 0 {
+		return "", usage, errRefused
+	}
+	return c.Content.Parts[0].Text, usage, nil
 }
 
 func postJSON(ctx context.Context, url string, headers map[string]string, body, out any) error {

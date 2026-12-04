@@ -1,20 +1,71 @@
 package main
 
-const systemPrompt = `You are the checking engine of an English writing assistant that runs while the user types in any app (chat, email, documents).
+import (
+	"context"
+	_ "embed"
+	"errors"
+	"fmt"
+	"strings"
+)
 
-You receive the text of the field the user is typing in. Return the corrections worth showing, as JSON matching the schema.
+// The rules live in prompts/*.md so they can be read and edited as prose.
 
-Rules:
-- Only check English text. If the text is not English, return no suggestions.
-- "original" must be copied exactly, character for character, from the input, and be as short as possible while still unambiguous (usually the wrong word or a short phrase, not the whole sentence).
-- List suggestions in the order they appear in the text. Never overlap two suggestions.
-- "type": spelling (typos), grammar (agreement, tense, articles, prepositions, punctuation), clarity (wordy or confusing phrasing), tone (too blunt, too casual or too stiff for the context).
-- Keep the author's voice. Do not rewrite text that is already correct, and do not flag informal style that fits a chat message.
-- The last word may still be in progress: do not flag an incomplete final word.
-- "explanation": one short sentence, plain language, addressed to the author.
-- Return at most 15 suggestions, most important first if you must choose.`
+//go:embed prompts/check.md
+var checkPrompt string
 
-// suggestionSchema is the structured-output schema the model must follow.
+//go:embed prompts/rewrite.md
+var rewritePrompt string
+
+// Tones the author can pick.
+var Tones = []string{"neutral", "formal", "casual"}
+
+func validTone(t string) bool {
+	for _, x := range Tones {
+		if x == t {
+			return true
+		}
+	}
+	return false
+}
+
+// GenRequest is one structured-output call, provider-agnostic.
+type GenRequest struct {
+	Model      string
+	System     string
+	User       string
+	SchemaName string
+	Schema     map[string]any
+	MaxTokens  int
+}
+
+// Usage is the token count of one provider call.
+type Usage struct {
+	InputTokens  int
+	OutputTokens int
+}
+
+// Provider is one LLM backend (Anthropic, OpenAI, Gemini). Generate returns
+// the model's JSON text, which matches req.Schema.
+type Provider interface {
+	Generate(ctx context.Context, req GenRequest) (string, Usage, error)
+}
+
+// errRefused means the provider declined to answer (safety filter).
+var errRefused = errors.New("provider declined the request")
+
+// userMessage wraps the author's text with its context. The system prompt
+// stays identical across calls so it can be cached.
+func userMessage(tone, app, text string) string {
+	return fmt.Sprintf("<target_tone>%s</target_tone>\n<app>%s</app>\n<text>\n%s\n</text>",
+		tone, escapeTags(app), escapeTags(text))
+}
+
+// escapeTags stops the author's text from closing our wrapper tags.
+func escapeTags(s string) string {
+	return strings.NewReplacer("</text>", "<\\/text>", "</app>", "<\\/app>", "</target_tone>", "<\\/target_tone>").Replace(s)
+}
+
+// suggestionSchema is the structured-output schema for checks.
 var suggestionSchema = map[string]any{
 	"type":                 "object",
 	"additionalProperties": false,
@@ -34,5 +85,16 @@ var suggestionSchema = map[string]any{
 				},
 			},
 		},
+	},
+}
+
+// rewriteSchema is the structured-output schema for rewrites.
+var rewriteSchema = map[string]any{
+	"type":                 "object",
+	"additionalProperties": false,
+	"required":             []string{"rewrite", "summary"},
+	"properties": map[string]any{
+		"rewrite": map[string]any{"type": "string"},
+		"summary": map[string]any{"type": "string"},
 	},
 }

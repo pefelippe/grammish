@@ -35,10 +35,3 @@ func TestSealer(t *testing.T) {
 		t.Fatal("tampered value opened")
 	}
 }
-
-func TestUserCode(t *testing.T) {
-	c := newUserCode()
-	if len(c) != 9 || c[4] != '-' || strings.ContainsAny(c, "01IOL") {
-		t.Fatalf("bad user code %q", c)
-	}
-}

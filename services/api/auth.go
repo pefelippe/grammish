@@ -12,10 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-const (
-	webSessionTTL     = 30 * 24 * time.Hour
-	desktopSessionTTL = 180 * 24 * time.Hour
-)
+const webSessionTTL = 30 * 24 * time.Hour
 
 type User struct {
 	ID        int64     `json:"id"`
@@ -59,10 +56,12 @@ func (s *server) handleSignup(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
-	role := "user"
-	if s.cfg.adminEmails[email] {
-		role = "admin"
+	// Only the people listed in GRAMMISH_ADMIN_EMAILS can create an account.
+	if !s.cfg.adminEmails[email] {
+		writeError(w, http.StatusForbidden, "accounts are only for Grammish admins")
+		return
 	}
+	role := "admin"
 	u := &User{}
 	err = s.db.QueryRow(r.Context(),
 		`insert into users (email, name, password_hash, role) values ($1, $2, $3, $4)

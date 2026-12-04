@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"strings"
 	"unicode/utf8"
 )
@@ -38,17 +37,6 @@ type Suggestion struct {
 	Replacement string `json:"replacement"`
 	Kind        Kind   `json:"type"`
 	Explanation string `json:"explanation"`
-}
-
-// Usage is the token count of one provider call.
-type Usage struct {
-	InputTokens  int
-	OutputTokens int
-}
-
-// Provider is one LLM backend (Anthropic, OpenAI, Gemini).
-type Provider interface {
-	Check(ctx context.Context, model, text string) ([]RawSuggestion, Usage, error)
 }
 
 // resolveOffsets locates each raw suggestion in text. Providers are told to

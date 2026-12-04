@@ -1,12 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, tokenStore, User } from "@/lib/api";
 import { ErrorText, Logo } from "./ui";
 
-export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+/** Sign-in for the admin panel. The app itself has no accounts. */
+export function AuthForm() {
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
@@ -32,14 +33,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   const isSignup = mode === "signup";
-  const otherHref = `${isSignup ? "/login" : "/signup"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
     <main className="grid min-h-screen place-items-center px-6">
       <div className="w-full max-w-sm">
         <Logo className="mb-8 justify-center" />
-        <div className="rounded-xl border border-line bg-white p-6">
-          <h1 className="text-lg font-semibold">{isSignup ? "Create your account" : "Sign in"}</h1>
+        <div className="rounded-2xl border border-line bg-white p-6">
+          <h1 className="font-display text-2xl font-semibold">{isSignup ? "Set up an admin account" : "Admin sign in"}</h1>
+          <p className="mt-1 text-sm text-ink-soft">
+            {isSignup ? "Only emails listed in GRAMMISH_ADMIN_EMAILS can create one." : "For the people who run Grammish. The app needs no account."}
+          </p>
           <form onSubmit={onSubmit} className="mt-5 space-y-4">
             {isSignup && (
               <div>
@@ -66,8 +69,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </form>
         </div>
         <p className="mt-4 text-center text-sm text-muted">
-          {isSignup ? "Already have an account? " : "New to Grammish? "}
-          <Link href={otherHref} className="text-brand hover:underline">{isSignup ? "Sign in" : "Create an account"}</Link>
+          {isSignup ? "Already set up? " : "First time running Grammish? "}
+          <button type="button" onClick={() => { setMode(isSignup ? "login" : "signup"); setError(""); }} className="text-brand hover:underline">
+            {isSignup ? "Sign in" : "Set up an admin account"}
+          </button>
         </p>
       </div>
     </main>
@@ -76,5 +81,5 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
 /** Only allow same-site relative redirects. */
 function safeNext(next: string | null) {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : "/admin";
 }
