@@ -1,0 +1,39 @@
+# Pacote de prompt: rewrite (o texto inteiro no tom escolhido).
+[pack]
+task = "rewrite"
+version = "0.1.0"
+
+user_template = """
+<language>{language}</language>
+<explain_in>{explain_in}</explain_in>
+<target_tone>{tone}</target_tone>
+<app>{category}</app>
+<text>
+{text}
+</text>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rewrite", "summary"],
+  "properties": { "rewrite": { "type": "string" }, "summary": { "type": "string" } }
+}'''
+
+[sampling]
+temperature = 0.3
+top_k = 40
+# Saída máxima = tokens do texto × factor + extra.
+max_tokens_factor = 1.6
+max_tokens_extra = 80
+logprobs = false
+
+[budget]
+prefix_max_tokens = 900
+context_max_tokens = 0
+sentence_max_tokens = 3000
+
+[variants.large]
+size = "any"
+language = "any"
+system = "large.md"

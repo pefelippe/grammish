@@ -1,3 +1,4 @@
+mod ai;
 mod checker;
 mod client;
 mod models;

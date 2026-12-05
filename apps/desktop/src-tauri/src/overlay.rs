@@ -215,7 +215,7 @@ impl Overlay {
             .iter()
             .map(|(id, rects)| MarkView {
                 id: *id,
-                kind: kinds.and_then(|k| k.iter().find(|s| s.id == *id)).map(|s| s.kind.clone()).unwrap_or_default(),
+                kind: kinds.and_then(|k| k.iter().find(|s| s.id == *id)).map(|s| s.kind.as_str().to_string()).unwrap_or_default(),
                 rects: rects.iter().map(|r| Rect { x: r.x - area.x, y: r.y - area.y, w: r.w, h: r.h }).collect(),
             })
             .collect();
@@ -285,7 +285,7 @@ impl Overlay {
         let _ = self.app.emit_to(
             POPOVER,
             "popover:show",
-            PopoverView { id, kind: s.kind.clone(), original: s.original.clone(), replacement: s.replacement.clone(), explanation: s.explanation.clone() },
+            PopoverView { id, kind: s.kind.as_str().to_string(), original: s.original.clone(), replacement: s.replacement.clone(), explanation: s.explanation.clone() },
         );
         self.move_window(POPOVER, Some(rect));
         self.popover = Some(Open { id, rect, away_since: None });

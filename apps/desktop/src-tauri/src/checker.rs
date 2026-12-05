@@ -1,10 +1,13 @@
-//! Polls the monitor, debounces typing, calls the Grammish API and pushes the
-//! results to the panel window as Tauri events.
+//! Polls the monitor, debounces typing, checks the text through the AI
+//! gateway and pushes the results to the panel window as Tauri events.
 
-use crate::client::{ApiError, Client};
+use crate::client::Client;
+use grammish_core::ai::AiError;
+use grammish_core::types::{CheckRequest, Lang, Tone};
+use tokio_util::sync::CancellationToken;
 use crate::monitor::{self, FieldSnapshot};
 use crate::overlay::{self, Overlay, OverlayTx};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -73,27 +76,7 @@ fn now_ms() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-pub struct Suggestion {
-    pub id: u32,
-    pub start: u32,
-    pub end: u32,
-    pub original: String,
-    pub replacement: String,
-    #[serde(rename = "type")]
-    pub kind: String,
-    pub explanation: String,
-}
-
-#[derive(Deserialize)]
-struct CheckResponse {
-    suggestions: Vec<Suggestion>,
-    elapsed_ms: u64,
-    #[serde(default)]
-    provider: String,
-    #[serde(default)]
-    model: String,
-}
+pub use grammish_core::types::Suggestion;
 
 #[derive(Clone, Serialize)]
 struct SuggestionsEvent {
@@ -197,7 +180,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                     continue;
                 }
                 // Text in other languages never leaves the computer.
-                let Some(language) = detect_language(&snap.text) else {
+                let Some(language) = grammish_core::lang::detect(&snap.text) else {
                     last_checked = Some(snap);
                     continue;
                 };
@@ -205,8 +188,15 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 let (app, client, session, overlay) = (app.clone(), client.clone(), session.clone(), overlay.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     emit_status(&app, "checking", snap.app.clone());
-                    let resp: Result<CheckResponse, ApiError> =
-                        client.post("/v1/check", serde_json::json!({ "text": snap.text, "app": snap.app, "language": language })).await;
+                    let settings = client.settings();
+                    let req = CheckRequest {
+                        text: snap.text.clone(),
+                        app: snap.app.clone(),
+                        lang: language,
+                        tone: Tone::parse(&settings.tone),
+                        explain_in: Lang::parse(crate::client::ui_language(&settings)),
+                    };
+                    let resp = client.gateway().check(&req, &CancellationToken::new()).await;
                     if resp.is_err() {
                         overlay.send(overlay::Msg::Clear);
                     }
@@ -223,52 +213,22 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                             let _ = app.emit("suggestions", SuggestionsEvent {
                                 app: snap.app, text: snap.text,
                                 suggestions: resp.suggestions, elapsed_ms: resp.elapsed_ms,
-                                provider: resp.provider, model: resp.model, session: stats,
+                                provider: resp.engine, model: resp.model, session: stats,
                             });
                             emit_status(&app, "watching", String::new());
                         }
-                        Err(ApiError::Offline(e)) => emit_status(&app, "offline", e),
-                        Err(ApiError::RateLimited) => emit_status(&app, "rate_limited", String::new()),
-                        Err(ApiError::DailyLimit(e)) => emit_status(&app, "daily_limit", e),
-                        // Without a key of their own, the fix is to add one, whatever the provider said.
-                        Err(ApiError::Provider(_)) if client.settings().active_key().is_none() => emit_status(&app, "no_key", String::new()),
-                        Err(ApiError::Provider(e)) => emit_status(&app, "provider_error", e),
-                        Err(ApiError::Other(e)) => emit_status(&app, "error", e),
+                        Err(AiError::Cancelled) => {}
+                        Err(AiError::BadKey(e)) => emit_status(&app, "no_key", e),
+                        // A cloud provider picked without a key: nothing was sent.
+                        Err(AiError::Unavailable(_)) if crate::ai::needs_key(&client.settings()) => emit_status(&app, "no_key", String::new()),
+                        Err(e @ AiError::Unavailable(_)) => emit_status(&app, "offline", e.to_string()),
+                        Err(e) => emit_status(&app, "provider_error", e.to_string()),
                     }
                 }));
             }
         }
     }
 }
-
-/// The language to check the text as: "en", "pt-BR", or "auto" when the
-/// text is too short or mixed to tell. None when it is confidently another
-/// language, so it is not sent at all.
-fn detect_language(text: &str) -> Option<&'static str> {
-    match whatlang::detect(text) {
-        Some(info) if info.is_reliable() => match info.lang() {
-            whatlang::Lang::Eng => Some("en"),
-            whatlang::Lang::Por => Some("pt-BR"),
-            _ => None,
-        },
-        _ => Some("auto"),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::detect_language;
-
-    #[test]
-    fn detects_language() {
-        assert_eq!(detect_language("I has went to the meeting yesterday and we discussed the new budget."), Some("en"));
-        assert_eq!(detect_language("Ontem eu fui na reunião e a gente discutiu o orçamento novo do projeto."), Some("pt-BR"));
-        assert_eq!(detect_language("Ayer fui a la reunión y hablamos sobre el nuevo presupuesto del proyecto."), None);
-        assert_eq!(detect_language("ok thx"), Some("auto"));
-    }
-}
-
-
 
 fn emit_status(app: &AppHandle, state: &'static str, message: String) {
     let _ = app.emit("status", StatusEvent { state, message });

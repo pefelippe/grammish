@@ -55,7 +55,7 @@ export interface PauseEvent {
 /** Saved on this computer. */
 export interface Settings {
   tone: Tone;
-  provider: string; // "" = Grammish's default
+  provider: string; // "" = the model on this computer
   model: string; // "" = the provider's default
   keys: Record<string, string>; // the person's own API key, by provider
   ui_language: "" | Lang; // "" = follow the computer
@@ -72,7 +72,7 @@ export interface RewriteResult {
   summary: string;
 }
 
-export const PROVIDER_LABEL: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
+export const PROVIDER_LABEL: Record<string, string> = { local: "This computer", anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
 export const KNOWN_PROVIDERS = ["anthropic", "openai", "gemini"];
 
 export const providerLabel = (name: string) => PROVIDER_LABEL[name] ?? name;

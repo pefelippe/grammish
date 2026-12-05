@@ -15,7 +15,7 @@
 
 [pack]
 task = "correct"
-version = "0.1.0"
+version = "0.2.0"
 
 user_template = """
 <context>{context}</context>
@@ -52,6 +52,11 @@ language = "en"
 system = "small.en.md"
 examples = "examples.en.jsonl"
 
-# Próximas variantes (planejadas):
-# [variants.small-pt-BR]  system = "small.pt-BR.md", examples = "examples.pt-BR.jsonl"
-# [variants.large]        system = "large.md" (o check.md atual), formato A, para modelo grande ou nuvem
+[variants.small-pt-BR]
+size = "small"
+language = "pt-BR"
+system = "small.pt-BR.md"
+examples = "examples.pt-BR.jsonl"
+
+# O check de modelo grande e da nuvem (formato A: lista de trechos) usa
+# large.md com o template e o schema próprios, em prompts.rs.

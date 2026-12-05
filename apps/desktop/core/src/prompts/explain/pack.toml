@@ -1,0 +1,35 @@
+# Pacote de prompt: explain (explicação sob demanda, uma correção por chamada).
+[pack]
+task = "explain"
+version = "0.1.0"
+
+user_template = """
+<explain_in>{explain_in}</explain_in>
+<sentence>{sentence}</sentence>
+<original>{original}</original>
+<replacement>{replacement}</replacement>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["explanation"],
+  "properties": { "explanation": { "type": "string" } }
+}'''
+
+[sampling]
+temperature = 0.2
+top_k = 20
+max_tokens_factor = 0.0
+max_tokens_extra = 60
+logprobs = false
+
+[budget]
+prefix_max_tokens = 300
+context_max_tokens = 0
+sentence_max_tokens = 160
+
+[variants.small]
+size = "small"
+language = "any"
+system = "small.md"

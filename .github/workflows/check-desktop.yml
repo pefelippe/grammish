@@ -25,7 +25,9 @@ jobs:
 
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: apps/desktop/src-tauri
+          workspaces: |
+            apps/desktop/src-tauri
+            apps/desktop/core
 
       - run: pnpm install --frozen-lockfile
 
@@ -37,3 +39,7 @@ jobs:
 
       - run: cargo test --locked --lib
         working-directory: apps/desktop/src-tauri
+
+      # The AI core (prompts, gateway, engines), on its own.
+      - run: cargo test --locked
+        working-directory: apps/desktop/core
