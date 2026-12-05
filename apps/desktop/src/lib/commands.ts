@@ -9,6 +9,7 @@ export const commands = {
   setTone: (tone: Tone) => invoke<Settings>("set_tone", { tone }),
   listProviders: () => invoke<ProvidersResponse>("list_providers"),
   rewrite: (text: string, appName: string, tone: Tone) => invoke<RewriteResult>("rewrite", { text, appName, tone }),
+  explain: (original: string, replacement: string, sentence: string) => invoke<string>("explain", { original, replacement, sentence }),
   listModels: (provider: string, key: string) => invoke<string[]>("list_models", { provider, key }),
   openKeyPage: (provider: string) => invoke<void>("open_key_page", { provider }),
   setPaused: (value: boolean, minutes?: number) => invoke<void>("set_paused", { value, minutes: minutes ?? null }),
@@ -36,4 +37,26 @@ export function modelsFor(provider: string, key: string): Promise<Result<string[
     modelLists.set(id, list);
   }
   return list;
+}
+
+const explanations = new Map<string, Promise<Result<string>>>();
+
+/** Why a suggestion is right, asked once per change and sentence. */
+export function explanationFor(original: string, replacement: string, sentence: string): Promise<Result<string>> {
+  const id = [original, replacement, sentence].join("\u0000");
+  let p = explanations.get(id);
+  if (!p) {
+    p = settle(commands.explain(original, replacement, sentence));
+    explanations.set(id, p);
+  }
+  return p;
+}
+
+/** The sentence around [start, end) in text (UTF-16 offsets, like JS strings). */
+export function sentenceAround(text: string, start: number, end: number): string {
+  const before = text.slice(0, start);
+  const from = Math.max(...[".", "!", "?", "\n", "…"].map((c) => before.lastIndexOf(c))) + 1;
+  const rest = text.slice(end).search(/[.!?…\n]/);
+  const to = rest < 0 ? text.length : end + rest + 1;
+  return text.slice(from, to).trim();
 }

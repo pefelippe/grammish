@@ -52,6 +52,12 @@ pub fn sentences(text: &str) -> Vec<Range<usize>> {
     out
 }
 
+/// The sentence around a UTF-16 offset, for explaining a suggestion.
+pub fn sentence_at(text: &str, utf16: u32) -> &str {
+    let byte = crate::offsets::byte_at_utf16(text, utf16);
+    sentences(text).into_iter().find(|r| r.start <= byte && byte < r.end.max(r.start + 1)).map_or(text, |r| &text[r])
+}
+
 fn is_abbreviation(before_dot: &str) -> bool {
     let word = before_dot.rsplit(|c: char| c.is_whitespace() || c == '(').next().unwrap_or("");
     let w = word.to_lowercase();
@@ -87,6 +93,11 @@ mod tests {
     fn keeps_abbreviations_and_numbers() {
         assert_eq!(split("Talk to Dr. Silva about v2.5 e.g. tomorrow."), vec!["Talk to Dr. Silva about v2.5 e.g. tomorrow."]);
         assert_eq!(split("Fale com a Sra. Ana. Ela sabe."), vec!["Fale com a Sra. Ana.", "Ela sabe."]);
+    }
+
+    #[test]
+    fn finds_the_sentence_at_an_offset() {
+        assert_eq!(super::sentence_at("One. Two here.", 6), "Two here.");
     }
 
     #[test]

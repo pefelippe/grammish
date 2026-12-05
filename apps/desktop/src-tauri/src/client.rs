@@ -180,3 +180,10 @@ pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: S
     };
     client.gateway().rewrite(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())
 }
+
+/// Why a suggestion is right, asked for when the person opens it.
+#[tauri::command]
+pub async fn explain(client: tauri::State<'_, Client>, original: String, replacement: String, sentence: String) -> Result<String, String> {
+    let req = grammish_core::types::ExplainRequest { original, replacement, sentence, explain_in: Lang::parse(ui_language(&client.settings())) };
+    client.gateway().explain(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())
+}

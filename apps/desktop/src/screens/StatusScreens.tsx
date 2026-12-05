@@ -40,6 +40,8 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
   switch (status.state) {
     case "offline":
       return <Centered icon={<IconWifiOff />} tone="grammar" title={t.offlineTitle} body={t.offlineBody} action={retry} />;
+    case "loading":
+      return <Centered icon={<IconClock />} tone="brand" title={t.loadingTitle} body={t.loadingBody} />;
     case "rate_limited":
       return <Centered icon={<IconClock />} tone="brand" title={t.breakTitle} body={t.breakBody} />;
     case "daily_limit":

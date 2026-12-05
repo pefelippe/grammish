@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useT } from "../i18n";
+import { Why } from "../components/Why";
 import { acceptSuggestion, dismissSuggestion, usePopover } from "../lib/overlay";
 
 /** The card over the words: the fix, why, and Accept / Copy / Dismiss. */
@@ -20,7 +21,7 @@ export function Popover() {
       <div className="diff">
         <del>{view.original}</del> → <ins>{view.replacement || t.removeIt}</ins>
       </div>
-      {view.explanation && <p className="why">{view.explanation}</p>}
+      <Why key={seq} explanation={view.explanation} original={view.original} replacement={view.replacement} sentence={view.sentence} />
       {error && <p className="error-text">{error}</p>}
       <div className="row">
         <button className="btn small" onClick={() => acceptSuggestion(view.id)} disabled={applying}>

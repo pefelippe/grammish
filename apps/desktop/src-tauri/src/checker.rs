@@ -106,8 +106,8 @@ struct Session {
 
 #[derive(Clone, Serialize)]
 struct StatusEvent {
-    /// "watching" | "checking" | "offline" | "rate_limited" | "provider_error" | "no_key"
-    /// | "error" | "unsupported" | "daily_limit"
+    /// "watching" | "checking" | "offline" | "loading" | "provider_error" | "no_key"
+    /// | "error" | "unsupported"
     state: &'static str,
     message: String,
 }
@@ -218,6 +218,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                             emit_status(&app, "watching", String::new());
                         }
                         Err(AiError::Cancelled) => {}
+                        Err(AiError::ModelLoading) => emit_status(&app, "loading", String::new()),
                         Err(AiError::BadKey(e)) => emit_status(&app, "no_key", e),
                         // A cloud provider picked without a key: nothing was sent.
                         Err(AiError::Unavailable(_)) if crate::ai::needs_key(&client.settings()) => emit_status(&app, "no_key", String::new()),

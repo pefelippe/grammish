@@ -27,6 +27,7 @@ export interface PopoverView {
   original: string;
   replacement: string;
   explanation: string;
+  sentence: string;
 }
 
 /** The popover's suggestion, a sequence number (each opening starts clean), and an Accept error. */

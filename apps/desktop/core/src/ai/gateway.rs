@@ -1,23 +1,27 @@
 //! The one way into the AI: check, rewrite, explain and status. The app and
 //! the eval call these; they never talk to an engine directly.
 
-use super::diff::{changed_share, diff};
-use super::engines::{extract_json, Engine, GenRequest, Health, ModelSize};
+use super::cache::{self, Cache};
+use super::context::{estimate_tokens, tail};
+use super::diff::diff;
+use super::engines::{extract_json, Engine, GenOutput, GenRequest, Health, ModelSize};
 use super::error::AiError;
+use super::guard;
+use super::log::{now_ms, CallLog, CallRecord};
+use super::protect::{protect, restore};
 use super::segment::sentences;
 use crate::offsets::{resolve_offsets, truncate, utf16_len};
 use crate::prompts::{self, large_check, Message, Pack, Role};
 use crate::types::{Category, CheckRequest, ExplainRequest, Lang, RawSuggestion, Rewrite, RewriteRequest, Suggestion};
 use serde::Serialize;
 use std::sync::{Arc, RwLock};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 
-/// A small model that changes more than this share of a sentence's words is
-/// rewriting, not correcting: the sentence is left alone.
-const MAX_CHANGED_SHARE: f32 = 0.5;
-/// How much of the sentence before goes along as context.
-const CONTEXT_CHARS: usize = 300;
+/// Deadlines per call. A check isn't retried: the next edit starts another.
+/// Rewrite and explain get one more try.
+const CHECK_DEADLINE: Duration = Duration::from_secs(20);
+const LONG_DEADLINE: Duration = Duration::from_secs(90);
 
 #[derive(Clone, Debug, Serialize)]
 pub struct CheckOutput {
@@ -28,6 +32,8 @@ pub struct CheckOutput {
     pub elapsed_ms: u64,
     /// Sentences sent to the model (small models check one at a time).
     pub calls: u32,
+    /// Sentences answered from the cache.
+    pub cached: u32,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -42,16 +48,55 @@ pub struct Status {
 #[derive(Default)]
 pub struct Gateway {
     engine: RwLock<Option<Arc<dyn Engine>>>,
+    cache: Cache,
+    /// One model call at a time: a local model answers one request faster
+    /// than two at once, and a newer check cancels the older one anyway.
+    slot: tokio::sync::Mutex<()>,
+    /// The person's own words, never corrected.
+    words: RwLock<Vec<String>>,
+    pub log: CallLog,
 }
 
 impl Gateway {
     pub fn new(engine: Option<Arc<dyn Engine>>) -> Self {
-        Self { engine: RwLock::new(engine) }
+        Self { engine: RwLock::new(engine), ..Default::default() }
     }
 
     /// Swaps the engine, as when the person picks another provider.
     pub fn set_engine(&self, engine: Option<Arc<dyn Engine>>) {
         *self.engine.write().unwrap() = engine;
+    }
+
+    /// Words to leave alone: names, jargon, the personal dictionary.
+    pub fn set_words(&self, words: Vec<String>) {
+        *self.words.write().unwrap() = words;
+        self.cache.clear();
+    }
+
+    /// One call to the engine, in the queue, with a deadline.
+    async fn call(&self, engine: &dyn Engine, req: &GenRequest, deadline: Duration, cancel: &CancellationToken) -> Result<GenOutput, AiError> {
+        let _turn = tokio::select! {
+            g = self.slot.lock() => g,
+            _ = cancel.cancelled() => return Err(AiError::Cancelled),
+        };
+        match tokio::time::timeout(deadline, engine.generate(req, cancel)).await {
+            Ok(r) => r,
+            Err(_) => Err(AiError::Timeout),
+        }
+    }
+
+    fn record(&self, task: &'static str, engine: &dyn Engine, version: &str, out: Option<&GenOutput>, ms: u64, outcome: &str) {
+        self.log.push(CallRecord {
+            at_ms: now_ms(),
+            task,
+            engine: engine.id().into(),
+            model: engine.model().into(),
+            prompt_version: version.into(),
+            prompt_tokens: out.map_or(0, |o| o.prompt_tokens),
+            completion_tokens: out.map_or(0, |o| o.completion_tokens),
+            ms,
+            outcome: outcome.into(),
+        });
     }
 
     pub fn engine(&self) -> Result<Arc<dyn Engine>, AiError> {
@@ -67,16 +112,16 @@ impl Gateway {
         let engine = self.engine()?;
         let started = Instant::now();
         let text = truncate(&req.text);
-        let (suggestions, version, calls) = match engine.size() {
-            ModelSize::Large => (check_large(engine.as_ref(), req, text, cancel).await?, large_check::VERSION.to_string(), 1),
+        let (suggestions, version, calls, cached) = match engine.size() {
+            ModelSize::Large => (self.check_large(engine.as_ref(), req, text, cancel).await?, large_check::VERSION.to_string(), 1, 0),
             ModelSize::Small => {
-                let (s, calls) = check_small(engine.as_ref(), req, text, cancel).await?;
-                (s, format!("correct-{}", prompts::correct().version), calls)
+                let (s, calls, cached) = self.check_small(engine.as_ref(), req, text, cancel).await?;
+                (s, format!("correct-{}", prompts::correct().version), calls, cached)
             }
         };
         let elapsed_ms = started.elapsed().as_millis() as u64;
         tracing::info!(engine = engine.id(), model = engine.model(), version, calls, elapsed_ms, found = suggestions.len(), "check");
-        Ok(CheckOutput { suggestions, engine: engine.id().into(), model: engine.model().into(), prompt_version: version, elapsed_ms, calls })
+        Ok(CheckOutput { suggestions, engine: engine.id().into(), model: engine.model().into(), prompt_version: version, elapsed_ms, calls, cached })
     }
 
     pub async fn rewrite(&self, req: &RewriteRequest, cancel: &CancellationToken) -> Result<Rewrite, AiError> {
@@ -90,10 +135,15 @@ impl Gateway {
             ("category", Category::from_app(&req.app).as_str()),
             ("text", text),
         ]);
-        let v = ask(engine.as_ref(), pack, "rewrite", req.lang, user, estimate_tokens(text), cancel).await?;
+        let v = self.ask(engine.as_ref(), pack, "rewrite", req.lang, user, estimate_tokens(text), cancel).await?;
         let out: Rewrite = serde_json::from_value(v).map_err(|e| AiError::BadOutput(e.to_string()))?;
         if out.rewrite.trim().is_empty() {
             return Err(AiError::BadOutput("empty rewrite".into()));
+        }
+        // Links, numbers, @mentions and code must come through unchanged.
+        let words = self.words.read().unwrap().clone();
+        if let Some(lost) = protect(text, &words).spans.into_iter().find(|span| !out.rewrite.contains(span.as_str())) {
+            return Err(AiError::BadOutput(format!("the rewrite dropped \"{lost}\"")));
         }
         Ok(out)
     }
@@ -108,120 +158,170 @@ impl Gateway {
             ("original", &req.original),
             ("replacement", &req.replacement),
         ]);
-        let v = ask(engine.as_ref(), pack, "explain", Lang::En, user, 0, cancel).await?;
+        let v = self.ask(engine.as_ref(), pack, "explain", Lang::En, user, 0, cancel).await?;
         v["explanation"].as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).ok_or_else(|| AiError::BadOutput("no explanation".into()))
     }
 }
 
-/// One call with a pack's prefix and schema; returns the parsed JSON.
-async fn ask(engine: &dyn Engine, pack: &Pack, name: &str, lang: Lang, user: String, input_tokens: u32, cancel: &CancellationToken) -> Result<serde_json::Value, AiError> {
-    let variant = pack.variant(engine.size().as_str(), lang);
-    let mut messages = pack.prefix(variant);
-    messages.push(Message::new(Role::User, user));
-    let req = GenRequest {
-        messages,
-        schema: Some((name.to_string(), pack.schema.clone())),
-        max_tokens: pack.max_tokens(input_tokens),
-        temperature: pack.sampling.temperature,
-        top_k: pack.sampling.top_k,
-        logprobs: false,
-    };
-    let out = engine.generate(&req, cancel).await?;
-    extract_json(&out.text).ok_or_else(|| AiError::BadOutput(format!("not JSON: {}", out.text.chars().take(120).collect::<String>())))
-}
-
-/// Format A: the whole text in one call, a list of spans with explanations.
-async fn check_large(engine: &dyn Engine, req: &CheckRequest, text: &str, cancel: &CancellationToken) -> Result<Vec<Suggestion>, AiError> {
-    let user = large_check::user(req.lang.as_str(), req.explain_in.as_str(), req.tone.as_str(), Category::from_app(&req.app).as_str(), text);
-    let gen = GenRequest {
-        messages: vec![Message::new(Role::System, large_check::SYSTEM), Message::new(Role::User, user)],
-        schema: Some(("check".into(), large_check::schema())),
-        max_tokens: 4096,
-        temperature: 0.0,
-        top_k: 1,
-        logprobs: false,
-    };
-    let out = engine.generate(&gen, cancel).await?;
-    let v = extract_json(&out.text).ok_or_else(|| AiError::BadOutput("not JSON".into()))?;
-    let raw: Vec<RawSuggestion> = serde_json::from_value(v["suggestions"].clone()).map_err(|e| AiError::BadOutput(e.to_string()))?;
-    Ok(resolve_offsets(text, &raw))
-}
-
-/// Format B: one sentence per call, the model returns it corrected and the
-/// suggestions come from the diff.
-async fn check_small(engine: &dyn Engine, req: &CheckRequest, text: &str, cancel: &CancellationToken) -> Result<(Vec<Suggestion>, u32), AiError> {
-    let pack = prompts::correct();
-    let variant = pack.variant("small", req.lang);
-    let prefix = pack.prefix(variant);
-    let category = Category::from_app(&req.app);
-    let mut out: Vec<Suggestion> = Vec::new();
-    let mut calls = 0;
-    let mut previous = "";
-    for range in sentences(text) {
-        if cancel.is_cancelled() {
-            return Err(AiError::Cancelled);
-        }
-        let sentence = &text[range.clone()];
-        let context = tail(previous, CONTEXT_CHARS);
-        previous = sentence;
-        if !sentence.chars().any(char::is_alphabetic) {
-            continue;
-        }
-        let mut messages = prefix.clone();
-        messages.push(Message::new(Role::User, pack.user(&[("context", context), ("category", category.as_str()), ("sentence", sentence)])));
-        let gen = GenRequest {
+impl Gateway {
+    /// One call with a pack's prefix and schema, retried once; returns the
+    /// parsed JSON. For rewrite and explain.
+    #[allow(clippy::too_many_arguments)]
+    async fn ask(&self, engine: &dyn Engine, pack: &Pack, name: &'static str, lang: Lang, user: String, input_tokens: u32, cancel: &CancellationToken) -> Result<serde_json::Value, AiError> {
+        let variant = pack.variant(engine.size().as_str(), lang);
+        let mut messages = pack.prefix(variant);
+        messages.push(Message::new(Role::User, user));
+        let req = GenRequest {
             messages,
-            schema: Some(("correct".into(), pack.schema.clone())),
-            max_tokens: pack.max_tokens(estimate_tokens(sentence)),
+            schema: Some((name.to_string(), pack.schema.clone())),
+            max_tokens: pack.max_tokens(input_tokens),
             temperature: pack.sampling.temperature,
             top_k: pack.sampling.top_k,
             logprobs: false,
         };
-        calls += 1;
-        let answer = engine.generate(&gen, cancel).await?;
-        let Some(corrected) = extract_json(&answer.text).and_then(|v| v["corrected"].as_str().map(str::to_string)) else {
-            tracing::warn!("correct: answer without a corrected sentence");
-            continue;
+        let version = format!("{}-{}", pack.task, pack.version);
+        let mut last = AiError::Timeout;
+        for _ in 0..2 {
+            let started = Instant::now();
+            let result = self.call(engine, &req, LONG_DEADLINE, cancel).await.and_then(|out| {
+                let v = extract_json(&out.text).ok_or_else(|| AiError::BadOutput(format!("not JSON: {}", out.text.chars().take(120).collect::<String>())));
+                self.record(name, engine, &version, Some(&out), started.elapsed().as_millis() as u64, if v.is_ok() { "ok" } else { "bad output" });
+                v
+            });
+            match result {
+                Ok(v) => return Ok(v),
+                Err(e @ (AiError::Timeout | AiError::BadOutput(_))) => last = e,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last)
+    }
+
+    /// Format A: the whole text in one call, a list of spans with explanations.
+    async fn check_large(&self, engine: &dyn Engine, req: &CheckRequest, text: &str, cancel: &CancellationToken) -> Result<Vec<Suggestion>, AiError> {
+        let user = large_check::user(req.lang.as_str(), req.explain_in.as_str(), req.tone.as_str(), Category::from_app(&req.app).as_str(), text);
+        let gen = GenRequest {
+            messages: vec![Message::new(Role::System, large_check::SYSTEM), Message::new(Role::User, user)],
+            schema: Some(("check".into(), large_check::schema())),
+            max_tokens: 4096,
+            temperature: 0.0,
+            top_k: 1,
+            logprobs: false,
         };
-        let corrected = corrected.trim();
-        if corrected == sentence || corrected.is_empty() {
-            continue;
-        }
-        let edits = diff(sentence, corrected);
-        if changed_share(sentence, &edits) > MAX_CHANGED_SHARE {
-            tracing::info!(share = changed_share(sentence, &edits), "correct: dropped a rewrite");
-            continue;
-        }
-        for e in edits {
-            let (start, end) = (range.start + e.range.start, range.start + e.range.end);
-            let s = Suggestion {
-                id: out.len() as u32,
-                start: utf16_len(&text[..start]),
-                end: utf16_len(&text[..end]),
-                original: e.original,
-                replacement: e.replacement,
-                kind: e.kind,
-                explanation: String::new(),
+        let started = Instant::now();
+        let out = self.call(engine, &gen, LONG_DEADLINE, cancel).await?;
+        self.record("check", engine, large_check::VERSION, Some(&out), started.elapsed().as_millis() as u64, "ok");
+        let v = extract_json(&out.text).ok_or_else(|| AiError::BadOutput("not JSON".into()))?;
+        let raw: Vec<RawSuggestion> = serde_json::from_value(v["suggestions"].clone()).map_err(|e| AiError::BadOutput(e.to_string()))?;
+        Ok(resolve_offsets(text, &raw))
+    }
+
+    /// Format B: one sentence per call, the model returns it corrected and the
+    /// suggestions come from the diff. Unchanged sentences come from the cache.
+    async fn check_small(&self, engine: &dyn Engine, req: &CheckRequest, text: &str, cancel: &CancellationToken) -> Result<(Vec<Suggestion>, u32, u32), AiError> {
+        let pack = prompts::correct();
+        let variant = pack.variant("small", req.lang);
+        let prefix = pack.prefix(variant);
+        let category = Category::from_app(&req.app);
+        let version = format!("correct-{}", pack.version);
+        let words = self.words.read().unwrap().clone();
+        let mut out: Vec<Suggestion> = Vec::new();
+        let (mut calls, mut cached) = (0, 0);
+        let mut previous = "";
+        for range in sentences(text) {
+            if cancel.is_cancelled() {
+                return Err(AiError::Cancelled);
+            }
+            let sentence = &text[range.clone()];
+            let context = tail(previous, pack.budget.context_max_tokens);
+            previous = sentence;
+            if !sentence.chars().any(char::is_alphabetic) {
+                continue;
+            }
+            let key = cache::key(&[sentence, &version, engine.id(), engine.model(), variant.name.as_str(), category.as_str()]);
+            let edits = match self.cache.get(&key) {
+                Some(edits) => {
+                    cached += 1;
+                    edits
+                }
+                None => {
+                    if estimate_tokens(sentence) > pack.budget.sentence_max_tokens {
+                        self.record("check", engine, &version, None, 0, "sentence too long");
+                        continue;
+                    }
+                    calls += 1;
+                    let edits = self.correct_sentence(engine, pack, &prefix, &version, sentence, context, category.as_str(), &words, cancel).await?;
+                    self.cache.put(key, edits.clone());
+                    edits
+                }
             };
-            out.push(s);
+            for e in edits {
+                let (start, end) = (range.start + e.range.start, range.start + e.range.end);
+                out.push(Suggestion {
+                    id: out.len() as u32,
+                    start: utf16_len(&text[..start]),
+                    end: utf16_len(&text[..end]),
+                    original: e.original,
+                    replacement: e.replacement,
+                    kind: e.kind,
+                    explanation: String::new(),
+                });
+            }
         }
+        Ok((out, calls, cached))
     }
-    Ok((out, calls))
-}
 
-/// Rough token count for budgets: about three characters a token, on the
-/// safe side for Portuguese.
-fn estimate_tokens(s: &str) -> u32 {
-    (s.chars().count() as u32).div_ceil(3)
-}
-
-fn tail(s: &str, max_chars: usize) -> &str {
-    let n = s.chars().count();
-    if n <= max_chars {
-        return s;
+    /// One sentence to the model, its answer checked by the guards. Returns
+    /// the edits to keep (none when the answer was dropped).
+    #[allow(clippy::too_many_arguments)]
+    async fn correct_sentence(
+        &self,
+        engine: &dyn Engine,
+        pack: &Pack,
+        prefix: &[Message],
+        version: &str,
+        sentence: &str,
+        context: &str,
+        category: &str,
+        words: &[String],
+        cancel: &CancellationToken,
+    ) -> Result<Vec<super::diff::Edit>, AiError> {
+        let p = protect(sentence, words);
+        let mut messages = prefix.to_vec();
+        messages.push(Message::new(Role::User, pack.user(&[("context", context), ("category", category), ("sentence", &p.masked)])));
+        let gen = GenRequest {
+            messages,
+            schema: Some(("correct".into(), pack.schema.clone())),
+            max_tokens: pack.max_tokens(estimate_tokens(&p.masked)),
+            temperature: pack.sampling.temperature,
+            top_k: pack.sampling.top_k,
+            logprobs: false,
+        };
+        let started = Instant::now();
+        let answer = self.call(engine, &gen, CHECK_DEADLINE, cancel).await?;
+        let ms = started.elapsed().as_millis() as u64;
+        let done = |outcome: &str| self.record("check", engine, version, Some(&answer), ms, outcome);
+        let Some(corrected) = extract_json(&answer.text).and_then(|v| v["corrected"].as_str().map(str::to_string)) else {
+            done("bad output");
+            return Ok(vec![]);
+        };
+        let Some(corrected) = restore(corrected.trim(), &p.spans) else {
+            done("lost marker");
+            return Ok(vec![]);
+        };
+        if corrected == sentence || corrected.is_empty() {
+            done("ok");
+            return Ok(vec![]);
+        }
+        let edits = diff(sentence, &corrected);
+        if guard::sentence(sentence, &edits).is_err() {
+            done("rewrite");
+            return Ok(vec![]);
+        }
+        let kept: Vec<_> = edits.into_iter().filter(|e| guard::edit(e, e.range.start == 0)).collect();
+        done("ok");
+        Ok(kept)
     }
-    let skip = s.char_indices().nth(n - max_chars).map_or(0, |(i, _)| i);
-    &s[skip..]
 }
 
 #[cfg(test)]
@@ -305,6 +405,27 @@ mod tests {
         let out = g.check(&req("See teh doc."), &CancellationToken::new()).await.unwrap();
         assert_eq!(out.suggestions[0].start, 4);
         assert_eq!(out.suggestions[0].explanation, "Typo.");
+    }
+
+    #[tokio::test]
+    async fn only_edited_sentences_reach_the_model() {
+        let ok = r#"{"corrected":"x"}"#;
+        let (g, e) = gateway(ModelSize::Small, &[ok, ok, ok, r#"{"corrected":"Third one is here."}"#]);
+        let c = CancellationToken::new();
+        let first = g.check(&req("First is fine. Second is fine. Third one is hear."), &c).await.unwrap();
+        assert_eq!((first.calls, first.cached), (3, 0));
+        let again = g.check(&req("First is fine. Second is fine. Third one is here."), &c).await.unwrap();
+        assert_eq!((again.calls, again.cached), (1, 2));
+        assert_eq!(e.seen.lock().unwrap().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn protected_spans_reach_the_model_as_markers() {
+        let (g, e) = gateway(ModelSize::Small, &[r#"{"corrected":"Send it to ⟦1⟧ by ⟦2⟧."}"#]);
+        let out = g.check(&req("Send it too ana@x.com by 5pm."), &CancellationToken::new()).await.unwrap();
+        assert!(e.seen.lock().unwrap()[0].contains("Send it too ⟦1⟧ by ⟦2⟧."));
+        assert_eq!(out.suggestions.len(), 1);
+        assert_eq!((out.suggestions[0].original.as_str(), out.suggestions[0].replacement.as_str()), ("too", "to"));
     }
 
     #[tokio::test]

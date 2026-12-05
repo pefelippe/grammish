@@ -124,6 +124,7 @@ a { color: var(--primary); }
 .diff { font-size: 16px; }
 del { color: var(--muted); }
 ins { text-decoration: none; font-weight: 600; }
+.why-btn { padding: 0; min-height: 24px; margin: 0 0 6px; }
 .why { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 
 .stats { margin: 0 20px 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }

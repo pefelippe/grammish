@@ -93,6 +93,8 @@ struct PopoverView {
     original: String,
     replacement: String,
     explanation: String,
+    /// The sentence it sits in, to ask why on demand.
+    sentence: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -261,7 +263,9 @@ impl Overlay {
     fn open_popover(&mut self, id: u32) {
         let Some(layout) = &self.layout else { return };
         let Some((_, rects)) = layout.marks.iter().find(|(m, _)| *m == id) else { return };
-        let Some(s) = self.shown.as_ref().and_then(|s| s.items.iter().find(|s| s.id == id)) else { return };
+        let Some(shown) = self.shown.as_ref() else { return };
+        let Some(s) = shown.items.iter().find(|s| s.id == id) else { return };
+        let sentence = grammish_core::ai::segment::sentence_at(&shown.text, s.start).to_string();
         let Some(window) = self.app.get_webview_window(POPOVER) else { return };
         let anchor = rects[0];
 
@@ -285,7 +289,7 @@ impl Overlay {
         let _ = self.app.emit_to(
             POPOVER,
             "popover:show",
-            PopoverView { id, kind: s.kind.as_str().to_string(), original: s.original.clone(), replacement: s.replacement.clone(), explanation: s.explanation.clone() },
+            PopoverView { id, kind: s.kind.as_str().to_string(), original: s.original.clone(), replacement: s.replacement.clone(), explanation: s.explanation.clone(), sentence },
         );
         self.move_window(POPOVER, Some(rect));
         self.popover = Some(Open { id, rect, away_since: None });

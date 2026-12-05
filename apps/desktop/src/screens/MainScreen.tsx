@@ -1,3 +1,5 @@
+import { Why } from "../components/Why";
+import { sentenceAround } from "../lib/commands";
 import { useState } from "react";
 import mark from "../mark.svg";
 import { IconCheck, IconGear } from "../components/icons";
@@ -128,20 +130,20 @@ function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
         {copiedId !== null && <span className="muted small-text">{t.copiedClipboard}</span>}
       </div>
       {open.map((s) => (
-        <SuggestionCard key={s.id} s={s} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s.id)} />
+        <SuggestionCard key={s.id} s={s} text={result.text} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s.id)} />
       ))}
       {rewrite}
     </div>
   );
 }
 
-function SuggestionCard({ s, copied, onCopy, onDismiss }: { s: Suggestion; copied: boolean; onCopy: () => void; onDismiss: () => void }) {
+function SuggestionCard({ s, text, copied, onCopy, onDismiss }: { s: Suggestion; text: string; copied: boolean; onCopy: () => void; onDismiss: () => void }) {
   const t = useT();
   return (
     <div className="card suggestion">
       <span className={`kind ${s.type}`}><span className="dot" />{t.kinds[s.type]}</span>
       <div className="diff"><del>{s.original}</del> → <ins>{s.replacement}</ins></div>
-      <p className="why">{s.explanation}</p>
+      <Why explanation={s.explanation} original={s.original} replacement={s.replacement} sentence={sentenceAround(text, s.start, s.end)} />
       <div className="row">
         <button className="btn small" onClick={onCopy}>{copied ? t.copied : t.copyFix}</button>
         <button className="btn-ghost small" onClick={onDismiss}>{t.dismiss}</button>
