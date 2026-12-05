@@ -1,0 +1,60 @@
+# Runs the quick eval (a subset of eval/cases.jsonl) on the small local model,
+# on CPU, when prompts or the AI code change. Precision below the floor fails.
+name: Eval
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["apps/desktop/core/**", ".github/workflows/eval.yml"]
+  pull_request:
+    paths: ["apps/desktop/core/**"]
+  workflow_dispatch:
+
+env:
+  LLAMA: b13007
+  LLAMA_SHA: c6b8e8aae5298804cb811eee195a4424464351ad2fa172eecf504a0da86fd7f1
+  MODEL_URL: https://huggingface.co/bartowski/Qwen_Qwen3-1.7B-GGUF/resolve/main/Qwen_Qwen3-1.7B-Q4_K_M.gguf
+  MODEL_SHA: 72c5c3cb38fa32d5256e2fe30d03e7a64c6c79e668ad84057e3bd66e250b24fb
+
+jobs:
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/core
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/llm
+          key: llm-${{ env.LLAMA }}-${{ env.MODEL_SHA }}
+
+      - name: Fetch llama-server and the model (checksums pinned)
+        run: |
+          mkdir -p ~/llm && cd ~/llm
+          if [ ! -f model.gguf ]; then
+            curl -sSfL -o model.gguf "$MODEL_URL"
+          fi
+          echo "$MODEL_SHA  model.gguf" | sha256sum -c -
+          if [ ! -d llama ]; then
+            curl -sSfL -o llama.tar.gz "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA/llama-$LLAMA-bin-ubuntu-x64.tar.gz"
+            echo "$LLAMA_SHA  llama.tar.gz" | sha256sum -c -
+            mkdir llama && tar -xzf llama.tar.gz -C llama && rm llama.tar.gz
+          fi
+
+      - run: cargo build --release --locked --bin eval
+        working-directory: apps/desktop/core
+
+      - name: Quick eval
+        working-directory: apps/desktop/core
+        run: |
+          SERVER=$(find ~/llm/llama -name llama-server -type f | head -1)
+          "$SERVER" -m ~/llm/model.gguf --port 8080 -c 4096 --jinja > server.log 2>&1 &
+          for i in $(seq 120); do curl -sf localhost:8080/health > /dev/null && break; sleep 1; done
+          for lang in en pt-BR; do
+            ./target/release/eval --engine http://127.0.0.1:8080 --model qwen3-1.7b-q4km --format b --lang $lang --limit 40 --min-precision 0.6 2> /dev/null | tee -a "$GITHUB_STEP_SUMMARY"
+          done

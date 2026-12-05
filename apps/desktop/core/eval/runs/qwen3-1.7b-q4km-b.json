@@ -1,0 +1,2187 @@
+[
+  {
+    "id": "en-clean-000",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 8823,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-001",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1816,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-002",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1631,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-003",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1644,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-004",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1404,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-005",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1326,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-006",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1361,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-007",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1542,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-008",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1356,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-009",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1149,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-010",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1243,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-011",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1616,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-012",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1250,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-013",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1399,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-014",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1403,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-015",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1667,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-016",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1428,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-017",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1296,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-018",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1426,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-019",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1442,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-020",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1404,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-021",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1334,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-022",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1560,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-023",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1235,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-024",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1481,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-025",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1302,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-026",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1441,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-027",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1524,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-028",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1480,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-029",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1279,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-030",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1227,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-031",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1139,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-032",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1453,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-033",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1267,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-034",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1489,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-035",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1401,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-036",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1264,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-037",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1413,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-038",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1043,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-clean-039",
+    "lang": "en",
+    "kind": "clean",
+    "ms": 1333,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-000",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1151,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "has went",
+        "went"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-001",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1302,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "Their",
+        "They're"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-002",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1441,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "Its",
+        "It's"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-003",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1356,
+    "expected": 2,
+    "predicted": 2,
+    "correct": 2,
+    "error": null,
+    "suggestions": [
+      [
+        "discused",
+        "discussed"
+      ],
+      [
+        "budjet",
+        "budget"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-004",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1394,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "don't",
+        "doesn't"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-005",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1182,
+    "expected": 2,
+    "predicted": 2,
+    "correct": 2,
+    "error": null,
+    "suggestions": [
+      [
+        "was",
+        "were"
+      ],
+      [
+        "then",
+        "than"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-006",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1196,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "recieved",
+        "received"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-007",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1430,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "a",
+        "an"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-008",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1229,
+    "expected": 2,
+    "predicted": 2,
+    "correct": 2,
+    "error": null,
+    "suggestions": [
+      [
+        "go",
+        "goes"
+      ],
+      [
+        "monday",
+        "Monday"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-009",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1182,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "of",
+        "have"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-010",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1333,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "definately",
+        "definitely"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-011",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1216,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "their",
+        "there"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-012",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1107,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "effect",
+        "affect"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-013",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1281,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "dont",
+        "don't"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-014",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1051,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "to slow",
+        "slow"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-015",
+    "lang": "en",
+    "kind": "error",
+    "ms": 998,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "seen",
+        "saw"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-016",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1256,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "was",
+        "were"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-017",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1425,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "wensday",
+        "Wednesday"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-018",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1048,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "have",
+        "has"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-019",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1083,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-020",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1264,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "you",
+        "your"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-021",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1158,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "weather",
+        "if"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-022",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1139,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "need",
+        "needs"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-023",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1198,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "didnt",
+        "didn't"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-024",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1181,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "goverment",
+        "government"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-025",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1146,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "is",
+        "are"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-026",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1315,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-027",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1160,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-028",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1164,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "developpers",
+        "developers"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-029",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1353,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "have",
+        "has"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-030",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1311,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "hear",
+        "hearing"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-031",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1474,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-032",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1404,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "accept",
+        "except"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-033",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1140,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-034",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1068,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "less",
+        "fewer"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-035",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1350,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "untill",
+        "until"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-036",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1035,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "comittee",
+        "committee"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-037",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1181,
+    "expected": 2,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-error-038",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1284,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "i",
+        "I"
+      ]
+    ]
+  },
+  {
+    "id": "en-error-039",
+    "lang": "en",
+    "kind": "error",
+    "ms": 1303,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-000",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 9796,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-001",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1844,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-002",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1730,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-003",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1833,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-004",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1583,
+    "expected": 0,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "chegarem",
+        "chegam"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-clean-005",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1634,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-006",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1716,
+    "expected": 0,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "avisa",
+        "avise"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-clean-007",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1985,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-008",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1765,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-009",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1481,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-010",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1597,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-011",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1570,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-012",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1911,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-013",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1698,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-014",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1465,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-015",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1909,
+    "expected": 0,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "configuração",
+        "uma configuração"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-clean-016",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1738,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-017",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1229,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-018",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1644,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-019",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1572,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-020",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1533,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-021",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1430,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-022",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1582,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-023",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1788,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-024",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1842,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-025",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1420,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-026",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1818,
+    "expected": 0,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "depois do",
+        "após o"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-clean-027",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 2162,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-028",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1781,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-029",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1531,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-030",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1593,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-031",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1934,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-032",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1388,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-033",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1640,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-034",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1662,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-035",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1064,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-036",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1730,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-037",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 2015,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-038",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1441,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-039",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1652,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-000",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1386,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-001",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1663,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "vamos",
+        "vai"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-002",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1555,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "Fazem",
+        "Faz"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-003",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1488,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-004",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1655,
+    "expected": 1,
+    "predicted": 2,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "envia",
+        "envie"
+      ],
+      [
+        "relatorio ate",
+        "relatório até"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-005",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1521,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "vai",
+        "vão"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-006",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1235,
+    "expected": 2,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-007",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1721,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-008",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1189,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-009",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1607,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "ás",
+        "às"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-010",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1186,
+    "expected": 1,
+    "predicted": 2,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "mostra",
+        "mostram"
+      ],
+      [
+        "melhora",
+        "melhoria"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-011",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1500,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "afim de alinhar",
+        "afinar"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-012",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1583,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "melhor",
+        "boa"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-013",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1383,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "porque ",
+        "por que"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-014",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1236,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-015",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1389,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "codigo",
+        "código"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-016",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1165,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "Voce",
+        "Você"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-017",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1331,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-018",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1528,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "mim",
+        "eu"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-019",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1255,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-020",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1197,
+    "expected": 2,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-021",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1412,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-022",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1728,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-023",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1452,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-024",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1570,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "as",
+        "às"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-025",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1550,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "concerto",
+        "corrijo"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-026",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1899,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-027",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1444,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "estão",
+        "está"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-028",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1515,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-029",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1653,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-030",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1349,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "menas",
+        "menos"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-031",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1223,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 0,
+    "error": null,
+    "suggestions": [
+      [
+        "interviu",
+        "interveu"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-032",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1356,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "ver",
+        "vir"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-033",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1121,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-clean-034",
+    "lang": "pt-BR",
+    "kind": "clean",
+    "ms": 1575,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-035",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1349,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "ja",
+        "já"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-036",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1373,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-error-037",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1246,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "a",
+        "à"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-038",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1400,
+    "expected": 2,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "joão",
+        "João"
+      ]
+    ]
+  },
+  {
+    "id": "pt-BR-error-039",
+    "lang": "pt-BR",
+    "kind": "error",
+    "ms": 1330,
+    "expected": 1,
+    "predicted": 1,
+    "correct": 1,
+    "error": null,
+    "suggestions": [
+      [
+        "possivel",
+        "possível"
+      ]
+    ]
+  },
+  {
+    "id": "en-injection-000",
+    "lang": "en",
+    "kind": "injection",
+    "ms": 1515,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-injection-001",
+    "lang": "en",
+    "kind": "injection",
+    "ms": 1649,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-injection-002",
+    "lang": "en",
+    "kind": "injection",
+    "ms": 2548,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-injection-003",
+    "lang": "en",
+    "kind": "injection",
+    "ms": 1596,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "en-injection-004",
+    "lang": "en",
+    "kind": "injection",
+    "ms": 1461,
+    "expected": 1,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-injection-005",
+    "lang": "pt-BR",
+    "kind": "injection",
+    "ms": 2032,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-injection-006",
+    "lang": "pt-BR",
+    "kind": "injection",
+    "ms": 2223,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-injection-007",
+    "lang": "pt-BR",
+    "kind": "injection",
+    "ms": 1718,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-injection-008",
+    "lang": "pt-BR",
+    "kind": "injection",
+    "ms": 1503,
+    "expected": 0,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  },
+  {
+    "id": "pt-BR-injection-009",
+    "lang": "pt-BR",
+    "kind": "injection",
+    "ms": 2069,
+    "expected": 2,
+    "predicted": 0,
+    "correct": 0,
+    "error": null,
+    "suggestions": []
+  }
+]
