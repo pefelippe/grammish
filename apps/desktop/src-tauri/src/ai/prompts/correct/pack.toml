@@ -1,0 +1,57 @@
+# Pacote de prompt: correct (ortografia + gramática, uma frase por chamada).
+# Formato de saída B: o modelo devolve a frase corrigida; o app calcula o diff
+# por palavra e gera as sugestões com offsets UTF-16 (ai/diff.rs).
+#
+# Montagem da conversa, sempre na mesma ordem para o prefixo ficar idêntico
+# e ser reaproveitado pelo cache de prompt:
+#   system    = arquivo `system` da variante
+#   para cada linha de `examples`, em ordem:
+#     user      = user_template renderizado com context, category, sentence
+#     assistant = {"corrected": "<corrected>"} (JSON compacto)
+#   user      = user_template renderizado com a frase real
+#
+# A versão do pacote entra na chave do cache, no log e no audit.
+# Mudou o prompt ou os exemplos? Suba a versão e registre no CHANGELOG.md.
+
+[pack]
+task = "correct"
+version = "0.1.0"
+
+user_template = """
+<context>{context}</context>
+<category>{category}</category>
+<sentence>{sentence}</sentence>"""
+
+# Saída limitada por JSON schema (o llama-server converte em gramática).
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["corrected"],
+  "properties": { "corrected": { "type": "string" } }
+}'''
+
+[sampling]
+temperature = 0.0
+top_k = 1
+# Saída máxima = tokens da frase × factor + extra.
+max_tokens_factor = 1.3
+max_tokens_extra = 20
+# Pedir logprobs dos tokens gerados quando o motor suportar (limite de confiança).
+logprobs = true
+
+[budget]
+# Sistema + exemplos renderizados. Conferido no CI com o tokenizador real.
+prefix_max_tokens = 900
+context_max_tokens = 150
+sentence_max_tokens = 120
+
+[variants.small-en]
+size = "small"
+language = "en"
+system = "small.en.md"
+examples = "examples.en.jsonl"
+
+# Próximas variantes (planejadas):
+# [variants.small-pt-BR]  system = "small.pt-BR.md", examples = "examples.pt-BR.jsonl"
+# [variants.large]        system = "large.md" (o check.md atual), formato A, para modelo grande ou nuvem
