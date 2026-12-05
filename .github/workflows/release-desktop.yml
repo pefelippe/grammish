@@ -34,6 +34,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - uses: tauri-apps/tauri-action@v0
+        id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GRAMMISH_API_URL: ${{ vars.GRAMMISH_API_URL }}
@@ -41,6 +42,18 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
           releaseName: Grammish ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseBody: Windows installer for Grammish. Download the .msi (or the -setup.exe), run it, then sign in with the browser.
+          releaseBody: Windows installer for Grammish. Download Grammish-Setup-x64.exe (or the .msi), run it and start typing. No account needed.
           releaseDraft: false
-          prerelease: true
+          prerelease: false
+
+      # The site links to releases/latest/download/Grammish-Setup-x64.exe, so
+      # every release also carries the installer under that fixed name.
+      - name: Upload the installer under a fixed name
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.tauri.outputs.appVersion) }}
+        run: |
+          setup=$(ls apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | head -n 1)
+          cp "$setup" Grammish-Setup-x64.exe
+          gh release upload "$TAG" Grammish-Setup-x64.exe --clobber

@@ -8,7 +8,7 @@ RUN pnpm install --frozen-lockfile --filter @grammish/web
 COPY apps/web apps/web
 # NEXT_PUBLIC_* values are inlined into the browser bundle at build time.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8787
-ARG NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL=https://github.com/pefelippe/grammish/releases/latest
+ARG NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL=https://github.com/pefelippe/grammish/releases/latest/download/Grammish-Setup-x64.exe
 ARG NEXT_PUBLIC_DOWNLOAD_MAC_URL=
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL \
     NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL=$NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL \

@@ -42,7 +42,7 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8787}
-        NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL: ${DOWNLOAD_WINDOWS_URL:-https://github.com/pefelippe/grammish/releases/latest}
+        NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL: ${DOWNLOAD_WINDOWS_URL:-https://github.com/pefelippe/grammish/releases/latest/download/Grammish-Setup-x64.exe}
         NEXT_PUBLIC_DOWNLOAD_MAC_URL: ${DOWNLOAD_MAC_URL:-}
     depends_on:
       - api

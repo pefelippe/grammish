@@ -3,7 +3,7 @@
 import { usePlatform, type Platform } from "@/lib/browser";
 import { DownloadIcon, LaptopIcon } from "./icons";
 
-export const WINDOWS_URL = process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL || "https://github.com/pefelippe/grammish/releases/latest";
+export const WINDOWS_URL = process.env.NEXT_PUBLIC_DOWNLOAD_WINDOWS_URL || "https://github.com/pefelippe/grammish/releases/latest/download/Grammish-Setup-x64.exe";
 
 const NOTE: Record<Platform, string> = {
   windows: "Free. No account. Windows 10 and 11.",
