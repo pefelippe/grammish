@@ -23,14 +23,14 @@ export const APPS = ["Slack", "Microsoft Teams", "Outlook", "Word", "Chrome", "E
 
 export const STEPS = [
   { title: "Install the app", body: "It lives in a slim panel beside your work and stays out of the way until it has something useful to say." },
-  { title: "Make it yours", body: "No account, no sign-in. Pick your tone and, if you like, your AI provider, right in the app." },
-  { title: "Just write", body: "Pause for a second and suggestions appear, in whatever app you’re using. Copy a fix or let it go." },
+  { title: "Get the model once", body: "No account, no sign-in. The first time, Grammish downloads its writing model to your computer. After that it works offline." },
+  { title: "Just write", body: "Pause for a second and suggestions appear over your text, in whatever app you’re using. Click to apply a fix, or let it go." },
 ];
 
 export const PRIVACY = [
+  { title: "Your words stay on your computer", body: "The AI model runs on your own machine. Nothing you type is sent anywhere, and checks work offline." },
   { title: "Never reads passwords", body: "Password fields and read-only pages are skipped. Only the field you’re typing in is read." },
-  { title: "Your words aren’t stored", body: "Text goes to your AI provider for the check, then it’s gone. Grammish keeps counts, never content." },
-  { title: "Other languages stay put", body: "The app checks the language first and skips messages that aren’t in English or Portuguese." },
+  { title: "Nothing you type is kept", body: "Grammish keeps counts and timings to stay fast, never the text. Your dictionary holds only the words you add." },
   { title: "Pause in one click", body: "For 30 minutes, an hour, or until you’re ready. Nothing is read while paused." },
 ];
 
@@ -41,8 +41,12 @@ export const FAQ = [
     a: "Most Windows apps with a standard text field: Slack, Teams, Outlook, Word, Chrome, Edge and Notepad. Apps that draw their own text, like some games, terminals and remote desktops, can’t be read.",
   },
   {
-    q: "What is sent, and what is stored?",
-    a: "When you pause, the field you’re typing in goes to Grammish and the AI provider you chose; messages in another language are skipped before sending. Grammish never stores the text.",
+    q: "Does my text leave my computer?",
+    a: "No. The writing model runs on your computer and checks work offline. Grammish never stores what you type. If you’d rather use your own Claude, OpenAI or Gemini key, you can: then your text goes straight to that provider, never to us.",
+  },
+  {
+    q: "What does my computer need?",
+    a: "Windows 10 or 11 and about 3 GB of free disk space for the model. With 12 GB of RAM or more, Grammish uses a larger model that is better in Portuguese; with less, a lighter one. Spelling-only mode needs almost nothing.",
   },
   {
     q: "What do the tones do?",
@@ -56,7 +60,7 @@ export const FAQ = [
 ];
 
 export const OPEN_SOURCE = [
-  { title: "See exactly what the AI is told", path: "services/api/prompts/" },
-  { title: "See exactly what leaves your computer", path: "apps/desktop/src-tauri/src/" },
-  { title: "Run it on your own server", path: "docker-compose.yml" },
+  { title: "See exactly what the AI is told", path: "apps/desktop/core/src/prompts/" },
+  { title: "See how the model runs on your computer", path: "apps/desktop/core/src/local/" },
+  { title: "See how well it does, in numbers", path: "apps/desktop/core/eval/RESULTS.md" },
 ];

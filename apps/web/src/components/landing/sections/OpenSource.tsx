@@ -9,8 +9,8 @@ export function OpenSource() {
         <Eyebrow>Open source</Eyebrow>
         <Heading>Every line is public.</Heading>
         <Lead className="max-w-[420px]">
-          Don’t take our word for any of this. The app, the server and the rules we give the AI are all on GitHub, for
-          anyone to read, run or improve.
+          Don’t take our word for any of this. The app, the rules we give the AI and the tests that measure it are all on
+          GitHub, for anyone to read, run or improve.
         </Lead>
         <PillLink href={REPO_URL} target="_blank" rel="noreferrer" className="mt-8 min-h-[50px]">View the code on GitHub</PillLink>
       </div>

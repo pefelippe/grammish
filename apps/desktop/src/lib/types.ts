@@ -36,8 +36,8 @@ export interface SuggestionsEvent {
 }
 
 export type CheckState =
-  | "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
-  | "error" | "unsupported" | "daily_limit" | "no_key" | "loading" | "no_model";
+  | "watching" | "checking" | "offline" | "provider_error"
+  | "error" | "unsupported" | "no_key" | "loading" | "no_model";
 
 /** Payload of the "status" event. */
 export interface StatusEvent {

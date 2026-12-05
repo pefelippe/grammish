@@ -1,114 +1,86 @@
 # Grammish
 
-An English writing assistant that watches the text field you're typing in, in any app, and suggests corrections using LLMs (Claude, OpenAI, Gemini).
+A writing assistant for English and Brazilian Portuguese. It watches the text field you're typing in, in any app, and suggests fixes for spelling and grammar. The AI model runs on your computer: your text never leaves it, and checks work offline. If you prefer, you can use your own Claude, OpenAI or Gemini key instead.
 
 ## Layout
 
 ```
-apps/desktop/    Tauri v2 app: React/TS UI, Rust core (text monitor, local settings)
-apps/web/        Next.js: landing page, user dashboard, admin, app connection page
-services/api/    Go API + Postgres: anonymous installs, providers, /v1/check, /v1/rewrite, usage, admin
+apps/desktop/          Tauri v2 app
+  src/                 React/TS UI: panel, settings, overlay and popover
+  src-tauri/           Rust app: text monitor (UI Automation, Accessibility), overlay, settings, model server
+  core/                grammish-core, no Tauri: AI gateway, engines, prompts, spelling, local store, eval
+  scripts/             fetch the pinned llama.cpp build and the Hunspell dictionaries
+apps/web/              Next.js landing page
+docs/plano-local.md    the plan for running 100% locally, phase by phase
 ```
 
-## Phases
+## How it works
 
-1. ✅ **Passive monitor:** the app reads the focused field through UI Automation (Windows), waits for typing to stop and shows suggestions in a panel.
-2. ✅ **Full API:** accounts (argon2id), sessions, Postgres with migrations, Claude/OpenAI/Gemini, per-user provider and model choice, bring-your-own key (BYOK) encrypted with AES-GCM, usage and cost logging, a checks-per-minute limit, admin endpoints.
-3. ✅ **Web + account-free app:** landing page with download, admin (usage, installs, providers with a Test button). The app has no login: on first run it registers as an anonymous install and keeps tone, provider, model and your own key on the computer.
-4. Overlay with underlines in the fields, and apply a suggestion in one click.
-5. Signed installers (Windows/macOS), auto-update and the macOS monitor.
+- **Monitor** (`src-tauri/src/monitor/`): reads the focused field through UI Automation on Windows (Accessibility API on macOS). It skips password fields, read-only content and Grammish's own windows. Above 6000 characters it reads only the paragraph at the caret.
+- **Checker** (`src-tauri/src/checker.rs`): waits for a 900 ms pause, detects the language on the computer (`en`, `pt-BR`, or `auto` for short text) and skips other languages. Spelling marks from the dictionaries show at once; the model's answer replaces them.
+- **Gateway** (`core/src/ai/gateway.rs`): the only way into the AI, with `check`, `rewrite`, `explain` and `status`.
+  - Small models check one sentence per call and return it corrected. The suggestions come from a word diff (`ai/diff.rs`), with UTF-16 offsets.
+  - Only new or edited sentences reach the model (`ai/cache.rs`).
+  - Links, emails, @mentions, code, numbers and your own words go to the model as markers, and an answer that loses one is dropped (`ai/protect.rs`).
+  - Corrections that rewrite the sentence, or change numbers or names, are dropped (`ai/guard.rs`).
+  - One call runs at a time, with deadlines. An engine that keeps failing gets a 30 s rest.
+- **Engines** (`core/src/ai/engines/`):
+  - the model on this computer, through an OpenAI-compatible API;
+  - your own Claude, OpenAI or Gemini key, called directly from the app, never through a Grammish server.
+- **Model on this computer** (`core/src/local/`):
+  - The app ships llama.cpp's `llama-server` (build b13007) and starts it on a random local port with a random key. It restarts the server after a crash and stops it with the app (a Job Object on Windows). The server unloads the model after 15 idle minutes.
+  - The model is downloaded once on first run, with resume and a SHA-256 check: Qwen3 4B (Q4_K_M, 2.5 GB) with 12 GB of RAM or more, Qwen3 1.7B (Q4_K_M, 1.3 GB) below that.
+- **Prompts** (`core/src/prompts/`): one pack per task (`correct`, `rewrite`, `explain`). Each has a version, variants by model size and language, few-shot examples and an output schema. The text you write is always treated as data, never as instructions.
+- **Spelling** (`core/src/spell.rs`): Hunspell dictionaries, en-US (SCOWL) and pt-BR (VERO), each shipped with its license. A check takes about 40 ms. Spelling-only mode turns the model off.
+- **Yours** (`core/src/store.rs`, SQLite in the app's data folder):
+  - a personal dictionary, whose words are never marked;
+  - a change dismissed 3 times stops appearing;
+  - per-app off;
+  - a call log of counts and timings only;
+  - an audit of applied fixes, with hashes and no text.
+- **Applying a fix** (Windows): underlines over the text and a popover. Accept selects the words through UI Automation, re-checks that the focus is still in that field, and types the fix with `SendInput`, so Ctrl+Z undoes it.
+- **Kill switch:** Ctrl+Alt+G, or the tray menu, pauses everything.
 
-## Running the backend (API + Postgres + web)
+## Running the desktop app (Windows, outside WSL)
 
-### With Docker
+The app must run natively to see other windows. Copy the repository to a Windows folder: building from `\\wsl$\...` is slow and often fails.
 
-```bash
-cp .env.example .env     # fill in GRAMMISH_ENCRYPTION_KEY (openssl rand -hex 32) and your email in GRAMMISH_ADMIN_EMAILS
-docker compose up --build
-```
-
-- Web: http://localhost:3000. The admin lives at `/login`: create the account with the email from `GRAMMISH_ADMIN_EMAILS` (only those emails can sign up).
-- API: http://localhost:8787.
-- Provider keys: in `.env` (`ANTHROPIC_API_KEY`...) or on the Admin page, which takes precedence.
-
-### Without Docker
-
-Requires Go 1.26+, Node 20+, pnpm and a Postgres.
-
-```bash
-# API
-cd services/api
-export DATABASE_URL=postgres://grammish:grammish@localhost:5432/grammish?sslmode=disable
-export GRAMMISH_ENCRYPTION_KEY=$(openssl rand -hex 32)   # keep it: without it the saved keys can't be read
-export GRAMMISH_ADMIN_EMAILS=you@example.com
-export ANTHROPIC_API_KEY=...                             # or: ant auth login
-go run .                                                 # applies the migrations and listens on :8787
-
-# Web (another terminal)
-cd apps/web
-cp .env.example .env.local
-pnpm dev                                                 # http://localhost:3000
-```
-
-### API variables
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `DATABASE_URL` | `postgres://grammish:grammish@localhost:5432/grammish` | Postgres |
-| `GRAMMISH_ENCRYPTION_KEY` | required | 64 hex chars (32 bytes); encrypts the saved API keys |
-| `GRAMMISH_ADMIN_EMAILS` | empty | The only emails that can sign up; all are admins |
-| `GRAMMISH_WEB_URL` | `http://localhost:3000` | Public site URL |
-| `GRAMMISH_DAILY_LIMIT` | `500` | Free checks per install per day on the service keys (0 = no limit). No daily limit with your own key |
-| `GRAMMISH_TRUST_PROXY` | empty | `1` behind a reverse proxy, to limit new installs by the `X-Forwarded-For` IP |
-| `GRAMMISH_WEB_ORIGINS` | same as `GRAMMISH_WEB_URL` | Origins allowed by CORS (comma-separated) |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | empty | Service key when the admin hasn't saved one |
-| `GRAMMISH_ADDR` | `:8787` | Port |
-
-## Desktop app (on Windows, outside WSL)
-
-The app must run natively to see other windows, so it doesn't run in Docker. Copy the repository to a Windows folder: building from `\\wsl$\...` is slow and often fails.
-
-Prerequisites: [Rust](https://rustup.rs) (MSVC toolchain + "Desktop development with C++" from Visual Studio Build Tools), Node 20+ and pnpm.
+Prerequisites: [Rust](https://rustup.rs) (MSVC toolchain and "Desktop development with C++" from the Visual Studio Build Tools), Node 20+, pnpm, and Git Bash for the fetch scripts.
 
 ```powershell
 pnpm install
 cd apps/desktop
-$env:GRAMMISH_API_URL = "http://localhost:8787"   # WSL2 forwards localhost to Windows
+bash scripts/fetch-llama.sh windows   # llama-server + its DLLs into src-tauri/llama/
+bash scripts/fetch-dicts.sh           # dictionaries into src-tauri/dicts/
 pnpm tauri dev
 ```
 
-There's no login: the app starts working right away. Write in English in Notepad, Slack or Chrome. The gear opens the settings (tone, provider, model, your own key). For a production build, set `GRAMMISH_API_URL` before `pnpm tauri build`: the value is baked into the app.
+On first run the panel offers to download the model. To use a model server you already run (Ollama, LM Studio, llama-server), set `GRAMMISH_LOCAL_URL=http://127.0.0.1:11434` before starting.
 
-## How it works
-
-- **Monitor** (`apps/desktop/src-tauri/src/monitor/windows.rs`): every 400ms it reads the focused element through UI Automation. It skips password fields, read-only content and Grammish's own window. Above 6000 characters, it sends only the paragraph at the cursor.
-- **Checker** (`checker.rs`): 900ms debounce, skips text that isn't English (local detection with `whatlang`), cancels the check in flight when you start typing again, and calls `POST /v1/check` with the tone, provider and model from the settings.
-- **Install** (`client.rs` + `services/api/installs.go`): on the first call the app does `POST /v1/installs` and stores the token in `install.json`; settings live in `settings.json`, in the app's config folder. New installs are limited per IP; each install has a per-minute and per-day limit.
-- **Routing** (`services/api/providers.go`): the provider and model the app asks for, or the admin's default. If the app sends its own key (`X-Provider-Key` header), it's used for that call only, never saved or logged, cost recorded as $0 and no daily limit; otherwise the service key saved in the admin; otherwise the environment variable.
-- **Offsets** (`services/api/check.go`): the model returns the original span and the fix. The API finds each span and computes positions in UTF-16, the unit used by UI Automation and JavaScript.
-- **Languages:** English and Brazilian Portuguese. The app detects the language locally (`en`, `pt-BR`, or `auto` for short texts, when the AI decides) and doesn't send other languages. Explanations come in the app's interface language (English or Portuguese, matching the computer or chosen in the settings).
-- **Rules** (`services/api/prompts/check.md` and `rewrite.md`): what to flag and what not to, the rules for each tone, the format of explanations, and the user's text always treated as data, never as instructions. Tags in the text are escaped before sending. The same files apply to Claude, OpenAI and Gemini, all with JSON schema output.
-- **Tones** (neutral, formal, casual): chosen in the app and sent with every `/v1/check` and `/v1/rewrite` call.
-- **Rewrite** (`POST /v1/rewrite`): rewrites the whole text in the chosen tone, keeping facts, structure and length. In the app, a "Rewrite as …" button below the text.
-- **Test provider** (admin, Test button): runs a real check with the service key and shows latency and suggestions, or the provider's error (key rejected, model not found, rate limit).
-
-## Tests
+## Tests and eval
 
 ```bash
-cd services/api
-go test ./...                                   # unit
-go test -tags integration ./...                 # the whole API against a real Postgres (downloaded automatically, no Docker)
+cd apps/desktop/core
+cargo test                                   # gateway, diff, protection, cache, store, download, spelling
+
+# The real model server and dictionaries, when you have them:
+GRAMMISH_TEST_LLAMA=/path/llama-server GRAMMISH_TEST_MODEL=/path/model.gguf \
+GRAMMISH_TEST_DICTS=../src-tauri/dicts cargo test
+
+# The eval: 170 cases through the gateway, against a running llama-server
+cargo run --release --bin eval -- --engine http://127.0.0.1:8080 --model qwen3-4b --format b
 ```
+
+`eval/RESULTS.md` has the measured numbers and the choices they led to. CI compiles the app on Windows and macOS (`check-desktop.yml`) and runs a quick eval on the small model with a precision floor (`eval.yml`).
 
 ## Known limitations
 
-- Apps behave differently under UI Automation. Chrome/Edge expose fields better with accessibility turned on (`chrome://accessibility`).
-- "Copy fix" only copies the correction; applying it directly in the field comes in phase 4.
-- The desktop token lives in a file; moving it to the system vault (Credential Manager/Keychain) is a planned improvement.
-- The checks-per-minute limit is in memory: it holds for a single API instance.
-- OpenAI and Gemini prices start at 0: fill them in on the Admin page for cost estimates to work.
-- The macOS monitor is still a stub.
+- Apps behave differently under UI Automation. Chrome and Edge expose fields better with accessibility turned on (`chrome://accessibility`).
+- On macOS the monitor reads fields, but there are no underlines, no applying in the field, and no signed build yet.
+- The installer and the bundled `llama-server` aren't code-signed yet.
+- The 1.7B model, used below 12 GB of RAM, is noticeably weaker in Portuguese (see `eval/RESULTS.md`).
+- Small models don't explain fixes while checking. "Why?" asks for an explanation when you open a suggestion.
 
 ## License
 
-Open source under the [MIT](LICENSE) license. Free, no account: download, open and write.
+Open source under the [MIT](LICENSE) license. The bundled llama.cpp (MIT), the models (Apache-2.0) and the dictionaries keep their own licenses, shipped next to them.

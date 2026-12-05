@@ -42,10 +42,6 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
       return <Centered icon={<IconWifiOff />} tone="grammar" title={t.offlineTitle} body={t.offlineBody} action={retry} />;
     case "loading":
       return <Centered icon={<IconClock />} tone="brand" title={t.loadingTitle} body={t.loadingBody} />;
-    case "rate_limited":
-      return <Centered icon={<IconClock />} tone="brand" title={t.breakTitle} body={t.breakBody} />;
-    case "daily_limit":
-      return <Centered icon={<IconClock />} tone="brand" title={t.dailyTitle} body={t.dailyBody} action={settingsButton(t.addKey)} />;
     case "no_key":
       return <NoKeyScreen openSettings={openSettings} />;
     case "provider_error":

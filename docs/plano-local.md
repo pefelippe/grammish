@@ -12,6 +12,28 @@ Objetivo: o Grammish roda inteiro no computador da pessoa, com um modelo de ling
 | Plataformas | Windows e macOS. Linux fica fora por enquanto. |
 | AI Gateway | Um módulo dentro do processo (`ai/`), com uma única chamada pública. Nada de serviço à parte (LiteLLM, Portkey): local e com um usuário só, seria mais um processo para iniciar e vigiar. |
 
+## Estado da implementação (2026-12-05, branch `local-engine`)
+
+Feito e testado aqui (testes do `grammish-core` no WSL, `llama-server` b13007 real e dicionários reais) ou compilado no CI do Windows (`check-desktop.yml`). Nada foi testado em apps reais do Windows nem num PC limpo.
+
+| Fase | Feito | Não feito |
+|---|---|---|
+| 1 | Gateway (`check`, `rewrite`, `explain`, `status`), motores OpenAI-compatível e nuvem (Anthropic, OpenAI e Gemini direto do app), pacotes de prompt, `rewrite` portado, log de chamadas | Motor `legacy`: o app passou direto para o gateway |
+| 2 | 170 casos sintéticos (en e pt-BR, limpos, injeção), binário `eval`, `RESULTS.md` com números medidos, formato A contra B, workflow `eval.yml` com piso de precisão | 300 a 500 casos; perfil mínimo de verdade; segunda quantização; logprobs e limite de confiança; cascata; teste de orçamento com tokenizador |
+| 3 | `segment`, `diff`, `cache` (em memória), `context`, `protect`, `guard`, fila de uma chamada, prazos e nova tentativa, explicação sob demanda, estado "carregando", categoria no lugar do nome do app | `style` separado do `correct`; rewrite assíncrono com streaming; spans de `tracing` por etapa; monitor por eventos da UIA |
+| 4 | `llama-server` empacotado (`scripts/fetch-llama.sh`, checksum), porta e chave aleatórias, reinício com espera crescente, Job Object, descarga por ociosidade (`--sleep-idle-seconds`), catálogo com hash, perfil por RAM, download retomável, tela de primeira execução, SQLite, disjuntor, painel de diagnóstico, bandeja e Ctrl+Alt+G | Detecção de VRAM e build com GPU; teste num PC limpo |
+| 5 | Hunspell en-US e pt-BR (`spellbook`, licenças junto), dicionário pessoal, desligar por app, rejeitado 3 vezes some, modo só ortografia, ortografia e modelo deduplicados | Tela do glossário (a tabela existe); consistência do documento; exportação; `jobs.rs`; IPC, MCP e CLI |
+| 6 | Sem `services/api`, `docker-compose.yml` e admin/login do site; landing e README reescritos; release baixa `llama-server` e dicionários com checksum | Eval completo bloqueando release; assinatura do instalador e do sidecar; canais e rollout do atualizador |
+| 7 | Foco reconferido (`CompareElements`) antes do `SendInput`; audit no SQLite com hashes | Versão do prompt e do modelo no audit; teste no Notepad, Word, Chrome e Slack |
+| 8 | Monitor AX (leitura do campo, sem campo de senha, pede permissão) e job `macos-latest` sem assinatura | Sublinhados e aplicar via AX; `llama-server` com Metal no pacote do Mac; assinatura e notarização; job de release |
+
+Divergências deste plano:
+
+- O núcleo está na crate `apps/desktop/core` (`grammish-core`), sem Tauri, e não em `src-tauri/src/ai/`: assim compila e roda os testes fora do Windows. O eval está em `apps/desktop/core/eval/`.
+- O `llama-server` e as DLLs vão como `bundle.resources` (pasta `llama/`), não como `externalBin`: um mecanismo só, e as DLLs ficam ao lado do executável.
+- As chaves próprias de nuvem continuam como opção (decisão em aberto 3, respondida): "Neste computador" é o padrão.
+- O `Dockerfile` do site e o `.dockerignore` ficam: o site ainda precisa de hospedagem.
+
 ## Princípios
 
 - O app continua funcionando entre uma fase e outra. O caminho pela nuvem só sai quando o gateway já o substitui em `checker.rs`.

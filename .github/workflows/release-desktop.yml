@@ -1,7 +1,6 @@
-# Builds the Windows installer and publishes it as a GitHub release.
+# Builds the Windows installer, with the model server and the spelling
+# dictionaries inside, and publishes it as a GitHub release.
 # Trigger: push a tag like v0.1.0, or run it by hand from the Actions tab.
-# Set the repository variable GRAMMISH_API_URL to the public API address:
-# it is baked into the app at build time (localhost when unset).
 name: Release desktop
 
 on:
@@ -45,7 +44,6 @@ jobs:
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GRAMMISH_API_URL: ${{ vars.GRAMMISH_API_URL }}
           # Signs the update bundles; the app checks them with the public key in tauri.conf.json.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -53,7 +51,7 @@ jobs:
           projectPath: apps/desktop
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
           releaseName: Grammish ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseBody: Windows installer for Grammish. Download Grammish-Setup-x64.exe (or the .msi), run it and start typing. No account needed.
+          releaseBody: Windows installer for Grammish. Download Grammish-Setup-x64.exe (or the .msi), run it and start typing. No account needed; on first run the app downloads its writing model once, and your text never leaves your computer.
           releaseDraft: false
           prerelease: false
           # latest.json, which installed apps read to find the new version.

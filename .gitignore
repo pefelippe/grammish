@@ -8,5 +8,3 @@ apps/desktop/src-tauri/gen/
 next-env.d.ts
 *.tsbuildinfo
 
-# Go build output
-services/api/api
