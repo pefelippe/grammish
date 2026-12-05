@@ -33,11 +33,13 @@ pub struct Settings {
     /// The person's own API key for `provider`. Optional; sent only to the
     /// Grammish API for the call, which passes it to the provider unsaved.
     pub own_key: String,
+    /// Interface language: "" = follow the computer, "en" or "pt-BR".
+    pub ui_language: String,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), own_key: String::new() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), own_key: String::new(), ui_language: String::new() }
     }
 }
 
@@ -95,6 +97,9 @@ impl Client {
         if !TONES.contains(&s.tone.as_str()) {
             return Err("Unknown tone.".into());
         }
+        if !["", "en", "pt-BR"].contains(&s.ui_language.as_str()) {
+            return Err("Unknown language.".into());
+        }
         s.provider = s.provider.trim().to_string();
         s.model = s.model.trim().to_string();
         s.own_key = s.own_key.trim().to_string();
@@ -138,6 +143,7 @@ impl Client {
             obj.entry("tone").or_insert(s.tone.clone().into());
             obj.insert("provider".into(), s.provider.clone().into());
             obj.insert("model".into(), s.model.clone().into());
+            obj.insert("explain_in".into(), ui_language(&s).into());
         }
         for attempt in 0..2 {
             let token = self.token().await?;
@@ -180,7 +186,25 @@ async fn error_from(resp: reqwest::Response) -> ApiError {
     }
 }
 
+/// The interface language in use: the saved choice, else the computer's.
+/// Suggestions are explained in it.
+pub fn ui_language(s: &Settings) -> &'static str {
+    match s.ui_language.as_str() {
+        "pt-BR" => "pt-BR",
+        "en" => "en",
+        _ => match sys_locale::get_locale() {
+            Some(l) if l.to_lowercase().starts_with("pt") => "pt-BR",
+            _ => "en",
+        },
+    }
+}
+
 // ---------- commands ----------
+
+#[tauri::command]
+pub fn get_ui_language(client: tauri::State<'_, Client>) -> &'static str {
+    ui_language(&client.settings())
+}
 
 #[tauri::command]
 pub fn get_settings(client: tauri::State<'_, Client>) -> Settings {

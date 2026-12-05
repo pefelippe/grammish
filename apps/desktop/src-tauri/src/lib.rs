@@ -16,7 +16,7 @@ pub fn run() {
     let paused = Paused::default();
     tauri::Builder::default()
         .manage(paused.clone())
-        .invoke_handler(tauri::generate_handler![set_paused, client::get_settings, client::save_settings, client::set_tone, client::list_providers, client::rewrite])
+        .invoke_handler(tauri::generate_handler![set_paused, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite])
         .setup(move |app| {
             let client = client::Client::load(app.handle());
             app.manage(client.clone());

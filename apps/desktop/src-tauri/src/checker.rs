@@ -181,17 +181,17 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 if last_checked.as_ref() == Some(&snap) || snap.text.split_whitespace().count() < MIN_WORDS {
                     continue;
                 }
-                // Text that is not English never leaves the computer.
-                if !is_english(&snap.text) {
+                // Text in other languages never leaves the computer.
+                let Some(language) = detect_language(&snap.text) else {
                     last_checked = Some(snap);
                     continue;
-                }
+                };
                 last_checked = Some(snap.clone());
                 let (app, client, session) = (app.clone(), client.clone(), session.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     emit_status(&app, "checking", snap.app.clone());
                     let resp: Result<CheckResponse, ApiError> =
-                        client.post("/v1/check", serde_json::json!({ "text": snap.text, "app": snap.app })).await;
+                        client.post("/v1/check", serde_json::json!({ "text": snap.text, "app": snap.app, "language": language })).await;
                     match resp {
                         Ok(resp) => {
                             let stats = {
@@ -220,24 +220,30 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
     }
 }
 
-/// False only when the text is confidently another language; short or
-/// mixed text counts as English and is checked.
-fn is_english(text: &str) -> bool {
+/// The language to check the text as: "en", "pt-BR", or "auto" when the
+/// text is too short or mixed to tell. None when it is confidently another
+/// language, so it is not sent at all.
+fn detect_language(text: &str) -> Option<&'static str> {
     match whatlang::detect(text) {
-        Some(info) if info.is_reliable() => info.lang() == whatlang::Lang::Eng,
-        _ => true,
+        Some(info) if info.is_reliable() => match info.lang() {
+            whatlang::Lang::Eng => Some("en"),
+            whatlang::Lang::Por => Some("pt-BR"),
+            _ => None,
+        },
+        _ => Some("auto"),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::is_english;
+    use super::detect_language;
 
     #[test]
     fn detects_language() {
-        assert!(is_english("I has went to the meeting yesterday and we discussed the new budget."));
-        assert!(!is_english("Ontem eu fui na reunião e a gente discutiu o orçamento novo do projeto."));
-        assert!(!is_english("Ayer fui a la reunión y hablamos sobre el nuevo presupuesto del proyecto."));
+        assert_eq!(detect_language("I has went to the meeting yesterday and we discussed the new budget."), Some("en"));
+        assert_eq!(detect_language("Ontem eu fui na reunião e a gente discutiu o orçamento novo do projeto."), Some("pt-BR"));
+        assert_eq!(detect_language("Ayer fui a la reunión y hablamos sobre el nuevo presupuesto del proyecto."), None);
+        assert_eq!(detect_language("ok thx"), Some("auto"));
     }
 }
 
