@@ -121,7 +121,7 @@ pub fn create() -> Result<Box<dyn TextMonitor>, String> {
     }
     #[cfg(target_os = "macos")]
     {
-        return Ok(Box::new(macos::AxMonitor::new()));
+        return macos::AxMonitor::new().map(|m| Box::new(m) as Box<dyn TextMonitor>);
     }
     #[allow(unreachable_code)]
     Err("passive monitoring is not supported on this OS".into())

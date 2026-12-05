@@ -51,3 +51,34 @@ jobs:
       # The AI core (prompts, gateway, engines), on its own.
       - run: cargo test --locked
         working-directory: apps/desktop/core
+
+  # macOS (phase 8): compiles the app with the Accessibility monitor. Not
+  # signed or notarized: that needs an Apple Developer account.
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: apps/desktop/scripts/fetch-llama.sh macos-arm64
+
+      - run: apps/desktop/scripts/fetch-dicts.sh
+
+      - run: pnpm --dir apps/desktop build
+
+      - run: cargo check --locked
+        working-directory: apps/desktop/src-tauri
