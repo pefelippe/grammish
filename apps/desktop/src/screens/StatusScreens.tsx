@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Centered } from "../components/Centered";
-import { IconAlert, IconClock, IconKey, IconPause, IconWifiOff } from "../components/icons";
+import { IconAlert, IconClock, IconGear, IconKey, IconPause, IconWifiOff } from "../components/icons";
 import { useT, type Strings } from "../i18n";
 import { commands } from "../lib/commands";
 import { parseKeyPaste } from "../lib/keys";
@@ -45,7 +45,7 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
     case "daily_limit":
       return <Centered icon={<IconClock />} tone="brand" title={t.dailyTitle} body={t.dailyBody} action={settingsButton(t.addKey)} />;
     case "no_key":
-      return <NoKeyScreen />;
+      return <NoKeyScreen openSettings={openSettings} />;
     case "provider_error":
       return <Centered icon={<IconAlert />} tone="spelling" title={t.providerTitle} body={t.providerBody(status.message)} action={settingsButton(t.openSettings)} />;
     case "unsupported":
@@ -58,14 +58,15 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
 }
 
 /** No key of the person's and the default provider failed: connect one right here. */
-function NoKeyScreen() {
+function NoKeyScreen({ openSettings }: { openSettings: () => void }) {
   const t = useT();
   const { settings } = useSettings();
   const [typed, setTyped] = useState("");
   const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
 
   async function connect(text: string) {
-    const hit = parseKeyPaste(text);
+    // A key we can't place goes to the provider already chosen, if there is one.
+    const hit = parseKeyPaste(text) ?? (settings.provider && text.trim() ? { provider: settings.provider, key: text.trim() } : null);
     if (!hit) {
       setNote({ text: t.unknownKey, ok: false });
       return;
@@ -82,6 +83,10 @@ function NoKeyScreen() {
 
   return (
     <div className="screen">
+      <div className="topbar">
+        <span className="inline-status"><span className="dot" style={{ background: "var(--grammar)" }} />{t.notConnected}</span>
+        <button className="pill icon-only" onClick={openSettings} aria-label={t.settings}><IconGear /></button>
+      </div>
       <div className="body start-col">
         <span className="badge-icon brand square"><IconKey /></span>
         <h1 className="display">{t.noKeyTitle}</h1>
@@ -91,7 +96,12 @@ function NoKeyScreen() {
           <input
             type="password" value={typed} placeholder={t.pasteKey} className="input mono"
             onChange={(e) => { setTyped(e.target.value); setNote(null); }}
-            onPaste={(e) => { e.preventDefault(); void connect(e.clipboardData.getData("text")); }}
+            onPaste={(e) => {
+              const text = e.clipboardData.getData("text");
+              if (!parseKeyPaste(text)) return; // let it land in the field; Connect decides
+              e.preventDefault();
+              void connect(text);
+            }}
             onKeyDown={(e) => e.key === "Enter" && void connect(typed)}
             spellCheck={false} autoComplete="off"
           />

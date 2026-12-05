@@ -98,8 +98,17 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
     return true;
   }
 
+  // On Enter or leaving the field. A key we can't place goes to the provider selected below.
   function settle() {
-    if (typed.trim() && !take(typed)) setNote({ text: t.unknownKey, ok: false });
+    const key = typed.trim();
+    if (!key || take(key)) return;
+    if (!draft.provider) {
+      setNote({ text: t.unknownKey, ok: false });
+      return;
+    }
+    setTyped("");
+    setNote({ text: t.savedFor(providerLabel(draft.provider)), ok: true });
+    edit({ keys: { ...draft.keys, [draft.provider]: key } });
   }
 
   function pick(name: string) {

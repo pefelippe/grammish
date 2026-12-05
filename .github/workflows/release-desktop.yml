@@ -50,6 +50,8 @@ jobs:
           prerelease: false
           # latest.json, which installed apps read to find the new version.
           includeUpdaterJson: true
+          # Point updates at the NSIS installer, the one people download.
+          updaterJsonPreferNsis: true
 
       # The site links to releases/latest/download/Grammish-Setup-x64.exe, so
       # every release also carries the installer under that fixed name.
