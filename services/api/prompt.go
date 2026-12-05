@@ -55,14 +55,21 @@ var errRefused = errors.New("provider declined the request")
 
 // userMessage wraps the author's text with its context. The system prompt
 // stays identical across calls so it can be cached.
-func userMessage(tone, app, text string) string {
-	return fmt.Sprintf("<target_tone>%s</target_tone>\n<app>%s</app>\n<text>\n%s\n</text>",
-		tone, escapeTags(app), escapeTags(text))
+// Languages Grammish checks, and the ones it explains in.
+var (
+	textLanguages    = []string{"auto", "en", "pt-BR"}
+	explainLanguages = []string{"en", "pt-BR"}
+)
+
+func userMessage(lang, explainIn, tone, app, text string) string {
+	return fmt.Sprintf("<language>%s</language>\n<explain_in>%s</explain_in>\n<target_tone>%s</target_tone>\n<app>%s</app>\n<text>\n%s\n</text>",
+		lang, explainIn, tone, escapeTags(app), escapeTags(text))
 }
 
 // escapeTags stops the author's text from closing our wrapper tags.
 func escapeTags(s string) string {
-	return strings.NewReplacer("</text>", "<\\/text>", "</app>", "<\\/app>", "</target_tone>", "<\\/target_tone>").Replace(s)
+	return strings.NewReplacer("</text>", "<\\/text>", "</app>", "<\\/app>", "</target_tone>", "<\\/target_tone>",
+		"</language>", "<\\/language>", "</explain_in>", "<\\/explain_in>").Replace(s)
 }
 
 // suggestionSchema is the structured-output schema for checks.

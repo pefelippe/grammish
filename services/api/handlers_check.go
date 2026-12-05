@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 )
@@ -20,11 +21,13 @@ type checkResponse struct {
 }
 
 type textRequest struct {
-	Text     string `json:"text"`
-	App      string `json:"app"`      // process name of the app being typed in
-	Tone     string `json:"tone"`     // neutral (default) | formal | casual
-	Provider string `json:"provider"` // optional, from the app's settings
-	Model    string `json:"model"`    // optional
+	Text      string `json:"text"`
+	App       string `json:"app"`        // process name of the app being typed in
+	Tone      string `json:"tone"`       // neutral (default) | formal | casual
+	Language  string `json:"language"`   // en | pt-BR | auto (default): detected by the app
+	ExplainIn string `json:"explain_in"` // en (default) | pt-BR: the app's interface language
+	Provider  string `json:"provider"`   // optional, from the app's settings
+	Model     string `json:"model"`      // optional
 }
 
 // ownKeyHeader carries the person's own provider key, kept in the app's
@@ -54,6 +57,16 @@ func (s *server) generate(w http.ResponseWriter, r *http.Request, kind string, r
 	}
 	if !validTone(tone) {
 		writeError(w, http.StatusBadRequest, "tone must be neutral, formal or casual")
+		return nil
+	}
+	if req.Language == "" {
+		req.Language = "auto"
+	}
+	if req.ExplainIn == "" {
+		req.ExplainIn = "en"
+	}
+	if !slices.Contains(textLanguages, req.Language) || !slices.Contains(explainLanguages, req.ExplainIn) {
+		writeError(w, http.StatusBadRequest, "language must be en, pt-BR or auto; explain_in must be en or pt-BR")
 		return nil
 	}
 	rt, err := s.resolveRoute(r.Context(), routeRequest{
@@ -90,7 +103,7 @@ func (s *server) generate(w http.ResponseWriter, r *http.Request, kind string, r
 
 	start := time.Now()
 	out, usage, err := provider.Generate(r.Context(), GenRequest{
-		Model: rt.model, System: system, User: userMessage(tone, req.App, req.Text),
+		Model: rt.model, System: system, User: userMessage(req.Language, req.ExplainIn, tone, req.App, req.Text),
 		SchemaName: schemaName, Schema: schema, MaxTokens: maxTokens,
 	})
 	elapsed := time.Since(start).Milliseconds()
@@ -252,7 +265,7 @@ func (s *server) handleAdminTestProvider(w http.ResponseWriter, r *http.Request)
 	defer cancel()
 	start := time.Now()
 	out, usage, err := provider.Generate(ctx, GenRequest{
-		Model: model, System: checkPrompt, User: userMessage("neutral", "", sample),
+		Model: model, System: checkPrompt, User: userMessage("en", "en", "neutral", "", sample),
 		SchemaName: "suggestions", Schema: suggestionSchema, MaxTokens: 4096,
 	})
 	elapsed := time.Since(start).Milliseconds()
