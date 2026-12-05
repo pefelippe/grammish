@@ -41,8 +41,8 @@ function TopBar({ status, onOpenSettings }: { status: StatusEvent; onOpenSetting
         {checking ? t.checking(appName(status.message)) : t.watching}
       </span>
       <div className="row">
-        <button className="pill icon-only" onClick={onOpenSettings} aria-label={t.settings}><IconGear /></button>
         <PauseMenu />
+        <button className="pill icon-only" onClick={onOpenSettings} aria-label={t.settings}><IconGear /></button>
       </div>
     </div>
   );
@@ -75,6 +75,7 @@ function Welcome() {
       <img className="logo-big soft" src={mark} alt="" />
       <h1 className="display">{t.startTyping}</h1>
       <p className="lead">{t.startBody}</p>
+      <p className="muted small-text">Slack · Outlook · Word · Chrome · Notepad</p>
     </div>
   );
 }
@@ -117,22 +118,20 @@ function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
   }
 
   return (
-    <>
+    <div className="body list">
       <div className="card snippet">
         <div className="eyebrow">{result.app || t.text}</div>
         <Highlighted text={result.text} suggestions={open} />
       </div>
-      {rewrite}
       <div className="list-head">
-        <span className="display small">{t.nSuggestions(open.length)}</span>
+        <h1 className="display small">{t.nSuggestions(open.length)}</h1>
         {copiedId !== null && <span className="muted small-text">{t.copiedClipboard}</span>}
       </div>
-      <div className="list">
-        {open.map((s) => (
-          <SuggestionCard key={s.id} s={s} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s.id)} />
-        ))}
-      </div>
-    </>
+      {open.map((s) => (
+        <SuggestionCard key={s.id} s={s} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s.id)} />
+      ))}
+      {rewrite}
+    </div>
   );
 }
 
@@ -145,7 +144,7 @@ function SuggestionCard({ s, copied, onCopy, onDismiss }: { s: Suggestion; copie
       <p className="why">{s.explanation}</p>
       <div className="row">
         <button className="btn small" onClick={onCopy}>{copied ? t.copied : t.copyFix}</button>
-        <button className="btn-ghost small push" onClick={onDismiss}>{t.dismiss}</button>
+        <button className="btn-ghost small" onClick={onDismiss}>{t.dismiss}</button>
       </div>
     </div>
   );

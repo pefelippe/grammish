@@ -1,8 +1,11 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Centered } from "../components/Centered";
-import { IconAlert, IconClock, IconPause, IconWifiOff } from "../components/icons";
+import { IconAlert, IconClock, IconKey, IconPause, IconWifiOff } from "../components/icons";
 import { useT, type Strings } from "../i18n";
 import { commands } from "../lib/commands";
+import { parseKeyPaste } from "../lib/keys";
+import { saveSettings, useSettings } from "../lib/settings";
+import { KNOWN_PROVIDERS, providerLabel } from "../lib/types";
 import type { PauseEvent, StatusEvent } from "../lib/types";
 
 /** Shown while monitoring is paused, with the time it resumes. */
@@ -41,6 +44,8 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
       return <Centered icon={<IconClock />} tone="brand" title={t.breakTitle} body={t.breakBody} />;
     case "daily_limit":
       return <Centered icon={<IconClock />} tone="brand" title={t.dailyTitle} body={t.dailyBody} action={settingsButton(t.addKey)} />;
+    case "no_key":
+      return <NoKeyScreen />;
     case "provider_error":
       return <Centered icon={<IconAlert />} tone="spelling" title={t.providerTitle} body={t.providerBody(status.message)} action={settingsButton(t.openSettings)} />;
     case "unsupported":
@@ -50,4 +55,56 @@ function problem(status: StatusEvent, t: Strings, openSettings: () => void): Rea
     default:
       return null;
   }
+}
+
+/** No key of the person's and the default provider failed: connect one right here. */
+function NoKeyScreen() {
+  const t = useT();
+  const { settings } = useSettings();
+  const [typed, setTyped] = useState("");
+  const [note, setNote] = useState<{ text: string; ok: boolean } | null>(null);
+
+  async function connect(text: string) {
+    const hit = parseKeyPaste(text);
+    if (!hit) {
+      setNote({ text: t.unknownKey, ok: false });
+      return;
+    }
+    try {
+      const model = hit.provider === settings.provider ? settings.model : "";
+      await saveSettings({ ...settings, provider: hit.provider, model, keys: { ...settings.keys, [hit.provider]: hit.key } });
+      setTyped("");
+      setNote({ text: t.connectedRetry, ok: true });
+    } catch (e) {
+      setNote({ text: String(e), ok: false });
+    }
+  }
+
+  return (
+    <div className="screen">
+      <div className="body start-col">
+        <span className="badge-icon brand square"><IconKey /></span>
+        <h1 className="display">{t.noKeyTitle}</h1>
+        <p className="lead">{t.noKeyBody}</p>
+        <label className="field wide">
+          <span className="eyebrow">{t.apiKey}</span>
+          <input
+            type="password" value={typed} placeholder={t.pasteKey} className="input mono"
+            onChange={(e) => { setTyped(e.target.value); setNote(null); }}
+            onPaste={(e) => { e.preventDefault(); void connect(e.clipboardData.getData("text")); }}
+            onKeyDown={(e) => e.key === "Enter" && void connect(typed)}
+            spellCheck={false} autoComplete="off"
+          />
+          <span className={note?.ok ? "note-ok" : "hint"}>{note?.text ?? t.keyStaysHere}</span>
+        </label>
+        <button className="btn wide" onClick={() => void connect(typed)}>{t.connect}</button>
+        <div className="key-links">
+          <span>{t.getKeyFrom}</span>
+          {KNOWN_PROVIDERS.map((name) => (
+            <button key={name} className="link-btn" onClick={() => void commands.openKeyPage(name)}>{providerLabel(name)} ↗</button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 }

@@ -37,7 +37,7 @@ export interface SuggestionsEvent {
 
 export type CheckState =
   | "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
-  | "error" | "unsupported" | "daily_limit";
+  | "error" | "unsupported" | "daily_limit" | "no_key";
 
 /** Payload of the "status" event. */
 export interface StatusEvent {
@@ -57,7 +57,7 @@ export interface Settings {
   tone: Tone;
   provider: string; // "" = Grammish's default
   model: string; // "" = the provider's default
-  own_key: string;
+  keys: Record<string, string>; // the person's own API key, by provider
   ui_language: "" | Lang; // "" = follow the computer
 }
 

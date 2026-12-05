@@ -4,6 +4,7 @@
 //! live in the same folder and go with each request.
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -38,16 +39,36 @@ pub struct Settings {
     pub provider: String,
     /// "" = the provider's default model.
     pub model: String,
-    /// The person's own API key for `provider`. Optional; sent only to the
-    /// Grammish API for the call, which passes it to the provider unsaved.
-    pub own_key: String,
+    /// The person's own API keys, by provider. The one for `provider` is sent
+    /// only to the Grammish API for the call, which passes it on unsaved.
+    pub keys: BTreeMap<String, String>,
+    /// Before keys were kept per provider: the one key, for `provider`. Read
+    /// once and moved into `keys`; never written again.
+    #[serde(skip_serializing)]
+    own_key: String,
     /// Interface language: "" = follow the computer, "en" or "pt-BR".
     pub ui_language: String,
 }
 
+impl Settings {
+    /// The person's key for the provider in use, if they added one.
+    pub fn active_key(&self) -> Option<&str> {
+        self.keys.get(&self.provider).map(String::as_str).filter(|k| !k.is_empty())
+    }
+
+    /// Moves a key saved by an older version into `keys`.
+    fn migrate(mut self) -> Self {
+        let old = std::mem::take(&mut self.own_key);
+        if !old.trim().is_empty() && !self.provider.is_empty() {
+            self.keys.entry(self.provider.clone()).or_insert_with(|| old.trim().to_string());
+        }
+        self
+    }
+}
+
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), own_key: String::new(), ui_language: String::new() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new() }
     }
 }
 
@@ -88,7 +109,7 @@ impl Client {
         let dir = app.path().app_config_dir().ok();
         let read = |name: &str| dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(name)).ok());
         let token = read("install.json").and_then(|s| serde_json::from_str::<Install>(&s).ok()).map(|i| i.token);
-        let settings = read("settings.json").and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default();
+        let settings = read("settings.json").and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default().migrate();
         Self {
             http: reqwest::Client::builder().timeout(Duration::from_secs(60)).build().expect("http client"),
             dir,
@@ -110,10 +131,10 @@ impl Client {
         }
         s.provider = s.provider.trim().to_string();
         s.model = s.model.trim().to_string();
-        s.own_key = s.own_key.trim().to_string();
+        s.keys = s.keys.into_iter().map(|(p, k)| (p.trim().to_string(), k.trim().to_string())).filter(|(p, k)| !p.is_empty() && !k.is_empty()).collect();
+        s.own_key.clear();
         if s.provider.is_empty() {
             s.model.clear(); // a model only makes sense with a provider
-            s.own_key.clear();
         }
         self.write("settings.json", &serde_json::to_string_pretty(&s).unwrap())?;
         *self.settings.lock().unwrap() = s.clone();
@@ -156,8 +177,8 @@ impl Client {
         for attempt in 0..2 {
             let token = self.token().await?;
             let mut req = self.http.post(format!("{}{path}", api_url())).bearer_auth(token).json(&body);
-            if !s.own_key.is_empty() {
-                req = req.header("X-Provider-Key", &s.own_key);
+            if let Some(key) = s.active_key() {
+                req = req.header("X-Provider-Key", key);
             }
             let resp = req.send().await.map_err(|e| ApiError::Offline(e.to_string()))?;
             if resp.status() == reqwest::StatusCode::UNAUTHORIZED && attempt == 0 {

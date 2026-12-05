@@ -13,7 +13,7 @@ export interface SettingsState {
 }
 
 const DEFAULTS: SettingsState = {
-  settings: { tone: "neutral", provider: "", model: "", own_key: "", ui_language: "" },
+  settings: { tone: "neutral", provider: "", model: "", keys: {}, ui_language: "" },
   lang: "en",
 };
 

@@ -120,7 +120,7 @@ struct Session {
 
 #[derive(Clone, Serialize)]
 struct StatusEvent {
-    /// "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
+    /// "watching" | "checking" | "offline" | "rate_limited" | "provider_error" | "no_key"
     /// | "error" | "unsupported" | "daily_limit"
     state: &'static str,
     message: String,
@@ -211,6 +211,8 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                         Err(ApiError::Offline(e)) => emit_status(&app, "offline", e),
                         Err(ApiError::RateLimited) => emit_status(&app, "rate_limited", String::new()),
                         Err(ApiError::DailyLimit(e)) => emit_status(&app, "daily_limit", e),
+                        // Without a key of their own, the fix is to add one, whatever the provider said.
+                        Err(ApiError::Provider(_)) if client.settings().active_key().is_none() => emit_status(&app, "no_key", String::new()),
                         Err(ApiError::Provider(e)) => emit_status(&app, "provider_error", e),
                         Err(ApiError::Other(e)) => emit_status(&app, "error", e),
                     }

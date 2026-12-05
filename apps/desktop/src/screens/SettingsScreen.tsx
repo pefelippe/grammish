@@ -29,10 +29,16 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
   return (
     <div className="screen overlay" role="dialog" aria-label={t.settings}>
       <div className="topbar">
-        <span className="display small">{t.settings}</span>
-        <button className="btn-ghost small" onClick={onClose}>{t.cancel}</button>
+        <h1 className="display small">{t.settings}</h1>
+        <button className="btn-ghost" onClick={onClose}>{t.cancel}</button>
       </div>
       <div className="body form">
+        <Suspense fallback={<ConnectAi draft={draft} edit={edit} list={null} />}>
+          <LoadedProviderFields providers={providers} draft={draft} edit={edit} />
+        </Suspense>
+
+        <hr className="divider" />
+
         <fieldset>
           <legend className="eyebrow">{t.tone}</legend>
           <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
@@ -40,22 +46,18 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
 
         <label className="field">
           <span className="eyebrow">{t.interfaceLanguage}</span>
-          <select value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
+          <select className="input" value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
             <option value="">{t.sameAsComputer}</option>
             <option value="en">English</option>
             <option value="pt-BR">Português (Brasil)</option>
           </select>
         </label>
 
-        <Suspense fallback={<ProviderFields draft={draft} edit={edit} list={null} />}>
-          <LoadedProviderFields providers={providers} draft={draft} edit={edit} />
-        </Suspense>
-
         {error && <p className="error-text">{error}</p>}
       </div>
       <footer className="bar">
         <span>{t.savedHere}</span>
-        <button className="btn small" onClick={save}>{t.save}</button>
+        <button className="btn" onClick={save}>{t.save}</button>
       </footer>
     </div>
   );
@@ -68,82 +70,91 @@ interface FieldsProps {
 
 function LoadedProviderFields({ providers, ...props }: FieldsProps & { providers: Promise<Result<ProvidersResponse>> }) {
   const res = use(providers);
-  return <ProviderFields {...props} list={res.ok ? res.value : null} listError={res.ok ? "" : res.error} />;
+  return <ConnectAi {...props} list={res.ok ? res.value : null} listError={res.ok ? "" : res.error} />;
 }
 
-/**
- * Provider, model and own key. Works with `list` null while it loads or when
- * it failed. Pasting a key or .env lines picks the provider from the key.
- */
-function ProviderFields({ draft, edit, list, listError = "" }: FieldsProps & { list: ProvidersResponse | null; listError?: string }) {
-  const t = useT();
-  const [showKey, setShowKey] = useState(false);
-  const [found, setFound] = useState("");
-  const current = list?.providers.find((p) => p.name === (draft.provider || list.default_provider));
-  const defaultLabel = list ? t.grammishDefault(providerLabel(list.default_provider)) : t.grammishDefaultPlain;
-  // A provider the admin turned off still works with the person's own key.
-  const options = list ? Array.from(new Set([...list.providers.map((p) => p.name), ...KNOWN_PROVIDERS])) : KNOWN_PROVIDERS;
+type Note = { text: string; ok: boolean } | null;
 
-  function pickProvider(provider: string) {
-    // The model and key belong to the previous provider.
-    setFound("");
-    edit({ provider, model: "", own_key: provider === draft.provider ? draft.own_key : "" });
-  }
+/**
+ * Connect your AI: one field takes a pasted key or .env lines and files the
+ * key under its provider; the list below shows each provider's key and which
+ * one is in use. Works with `list` null while it loads or when it failed.
+ */
+function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: ProvidersResponse | null; listError?: string }) {
+  const t = useT();
+  const [typed, setTyped] = useState("");
+  const [showKey, setShowKey] = useState(false);
+  const [note, setNote] = useState<Note>(listError ? { text: listError, ok: false } : null);
+  const names = Array.from(new Set([...KNOWN_PROVIDERS, ...(list?.providers.map((p) => p.name) ?? [])]));
+  const modelOf = (name: string) => list?.providers.find((p) => p.name === name)?.default_model ?? t.defaultModel;
 
   // One edit() per event: edit spreads the draft it closed over, so a second call would undo the first.
-  function paste(e: React.ClipboardEvent<HTMLInputElement>) {
-    const hit = parseKeyPaste(e.clipboardData.getData("text"));
-    if (!hit) return; // let the browser paste it as typed text
-    e.preventDefault();
-    setFound(hit.provider);
-    edit({ provider: hit.provider, model: hit.provider === draft.provider ? draft.model : "", own_key: hit.key });
+  function take(text: string): boolean {
+    const hit = parseKeyPaste(text);
+    if (!hit) return false;
+    setTyped("");
+    setNote({ text: t.addedKey(providerLabel(hit.provider)), ok: true });
+    edit({ provider: hit.provider, model: hit.provider === draft.provider ? draft.model : "", keys: { ...draft.keys, [hit.provider]: hit.key } });
+    return true;
   }
 
-  const keyStatus = found
-    ? t.foundKey(providerLabel(found))
-    : draft.own_key && !draft.provider
-      ? t.keyNeedsProvider
-      : t.keyHint(providerLabel(draft.provider || list?.default_provider || "anthropic"));
+  function settle() {
+    if (typed.trim() && !take(typed)) setNote({ text: t.unknownKey, ok: false });
+  }
+
+  function pick(name: string) {
+    edit({ provider: name, model: name === draft.provider ? draft.model : "" });
+    setNote(draft.keys[name] ? null : { text: t.pasteToUse(providerLabel(name)), ok: false });
+  }
 
   return (
-    <>
-      <label className="field">
-        <span className="eyebrow">{t.aiProvider}</span>
-        <select value={draft.provider} onChange={(e) => pickProvider(e.target.value)}>
-          <option value="">{defaultLabel}</option>
-          {options.map((name) => <option key={name} value={name}>{providerLabel(name)}</option>)}
-        </select>
-        {listError && <span className="error-text">{listError}</span>}
-      </label>
+    <section className="section">
+      <div>
+        <h2 className="section-title">{t.connectAi}</h2>
+        <p className="section-body">{t.connectAiBody}</p>
+      </div>
+      <div className="row">
+        <input
+          type={showKey ? "text" : "password"} value={typed} aria-label={t.apiKey} placeholder={t.pasteKey}
+          onPaste={(e) => { if (take(e.clipboardData.getData("text"))) e.preventDefault(); }}
+          onChange={(e) => { setTyped(e.target.value); setNote(null); }}
+          onBlur={settle} onKeyDown={(e) => e.key === "Enter" && settle()}
+          spellCheck={false} autoComplete="off" className="input grow mono"
+        />
+        <button className="btn-ghost" onClick={() => setShowKey(!showKey)} aria-label={showKey ? t.hideKey : t.showKey}>{showKey ? t.hide : t.show}</button>
+      </div>
+      {note && <p className={note.ok ? "note-ok" : "hint"}>{note.text}</p>}
 
-      <label className="field">
-        <span className="eyebrow">{t.ownKey}</span>
-        <div className="row">
-          <input
-            type={showKey ? "text" : "password"} value={draft.own_key} onPaste={paste}
-            onChange={(e) => { setFound(""); edit({ own_key: e.target.value }); }}
-            placeholder={t.pasteKey} spellCheck={false} autoComplete="off" className="grow mono"
-          />
-          <button className="btn-ghost small" onClick={() => setShowKey(!showKey)} aria-label={showKey ? t.hideKey : t.showKey}>{showKey ? t.hide : t.show}</button>
-        </div>
-        <span className={draft.own_key && !draft.provider && !found ? "error-text" : "hint"}>{keyStatus}</span>
-        <span className="row hint">
-          {t.getKey}
-          {KNOWN_PROVIDERS.map((name) => (
-            <button key={name} type="button" className="btn-ghost small" onClick={() => void commands.openKeyPage(name)}>
-              {providerLabel(name)} ↗
-            </button>
-          ))}
-        </span>
-      </label>
+      <div className="provider-list" role="radiogroup" aria-label={t.aiProvider}>
+        {names.map((name) => {
+          const key = draft.keys[name];
+          const on = draft.provider === name;
+          const model = on && draft.model ? draft.model : modelOf(name);
+          return (
+            <div key={name} className="provider-row">
+              <button role="radio" aria-checked={on} className="provider-pick" onClick={() => pick(name)}>
+                <span className={on ? "radio on" : "radio"} />
+                <span className="provider-text">
+                  <span className="provider-name">{providerLabel(name)}</span>
+                  <span className={key ? "provider-sub mono" : "provider-sub"}>{key ? t.keyEnding(key.slice(-4), model) : t.noKeyYet}</span>
+                </span>
+              </button>
+              {on && key && <span className="badge">{t.inUse}</span>}
+              {!key && KNOWN_PROVIDERS.includes(name) && (
+                <button className="link-btn" onClick={() => void commands.openKeyPage(name)}>{t.getKeyLink}</button>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {!draft.provider && <p className="hint">{t.usingDefault(providerLabel(list?.default_provider || "anthropic"))}</p>}
 
       {draft.provider && (
         <label className="field">
-          <span className="eyebrow">{t.model}</span>
-          <input value={draft.model} onChange={(e) => edit({ model: e.target.value })} placeholder={current?.default_model ?? t.defaultModel} spellCheck={false} className="mono" />
-          <span className="hint">{t.leaveEmpty}</span>
+          <span className="eyebrow">{t.modelOptional}</span>
+          <input value={draft.model} onChange={(e) => edit({ model: e.target.value })} placeholder={t.leaveEmptyFor(modelOf(draft.provider))} spellCheck={false} className="input mono" />
         </label>
       )}
-    </>
+    </section>
   );
 }
