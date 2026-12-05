@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LockIcon } from "./icons";
 
 // Default models as seeded in services/api/migrations/001_init.sql.
 const PROVIDERS = [
@@ -9,9 +10,6 @@ const PROVIDERS = [
   { id: "gemini", name: "Gemini", model: "gemini-2.5-flash" },
 ];
 
-const Lock = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-);
 
 /** Illustration of the app's provider setting, on the landing page. */
 export function ProviderPicker() {
@@ -38,7 +36,7 @@ export function ProviderPicker() {
         })}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-2 text-[13px] text-ink-soft">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2"><Lock />Your key, stored encrypted</span>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2"><LockIcon />Your key, stored encrypted</span>
         <span className="inline-flex items-center rounded-full border border-line bg-white px-3 py-2">Or use ours, free</span>
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Mark } from "@/components/ui";
+import { createTimeline, useTimeline, type Step } from "@/lib/timeline";
 import { COLORS, Kind, KindLabel } from "./kinds";
 
 // The hero animation: a message is typed, Grammish flags four issues, then
@@ -31,33 +31,25 @@ interface Frame {
 
 const STILL: Frame = { typed: TOTAL, flagged: FLAGGED.length, applied: 0 };
 
+/** One cycle: type the message, flag each issue, apply each fix, hold, repeat. */
+function buildCycle() {
+  const steps: Step<Frame>[] = [];
+  let t = 0;
+  steps.push({ at: t, frame: { typed: 0, flagged: 0, applied: 0 } });
+  t += 500;
+  for (let c = 1; c <= TOTAL; c++) steps.push({ at: (t += 26), frame: { typed: c, flagged: 0, applied: 0 } });
+  t += 700;
+  for (let i = 1; i <= FLAGGED.length; i++) steps.push({ at: (t += 380), frame: { typed: TOTAL, flagged: i, applied: 0 } });
+  t += 1800;
+  for (let i = 1; i <= FLAGGED.length; i++) steps.push({ at: (t += 950), frame: { typed: TOTAL, flagged: FLAGGED.length, applied: i } });
+  t += 2600;
+  return createTimeline(steps, t, STILL);
+}
+
+const animation = buildCycle();
+
 export function HeroDemo() {
-  const [f, setF] = useState<Frame>(STILL);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let cancelled = false;
-    const timers: number[] = [];
-    const at = (ms: number, frame: Frame) => timers.push(window.setTimeout(() => !cancelled && setF(frame), ms));
-
-    function cycle() {
-      let t = 0;
-      at(t, { typed: 0, flagged: 0, applied: 0 });
-      t += 500;
-      for (let c = 1; c <= TOTAL; c++) at((t += 26), { typed: c, flagged: 0, applied: 0 });
-      t += 700;
-      for (let i = 1; i <= FLAGGED.length; i++) at((t += 380), { typed: TOTAL, flagged: i, applied: 0 });
-      t += 1800;
-      for (let i = 1; i <= FLAGGED.length; i++) at((t += 950), { typed: TOTAL, flagged: FLAGGED.length, applied: i });
-      t += 2600;
-      timers.push(window.setTimeout(() => !cancelled && cycle(), t));
-    }
-    cycle();
-    return () => {
-      cancelled = true;
-      timers.forEach(clearTimeout);
-    };
-  }, []);
+  const f = useTimeline(animation);
 
   // Build the message text for this frame.
   let left = f.typed;

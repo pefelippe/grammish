@@ -1,51 +1,68 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { ReactNode, Suspense, use, useSyncExternalStore } from "react";
+import { redirect } from "next/navigation";
 import { api, ApiError, tokenStore, User } from "./api";
+import { invalidate, resource } from "./resource";
 
-interface MeState {
-  user: User | null;
-  loading: boolean;
-  reload: () => Promise<void>;
+const ME = "me";
+
+const Loading = () => <div className="p-10 text-center text-sm text-muted">Loading…</div>;
+
+/** The saved token: undefined until hydrated (the server can't see localStorage), null when signed out. */
+function useToken(): string | null | undefined {
+  return useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener("storage", onChange);
+      return () => window.removeEventListener("storage", onChange);
+    },
+    () => tokenStore.get(),
+    () => undefined,
+  );
+}
+
+/** The signed-in admin, or null when the session is gone (the token is then cleared). */
+async function fetchMe(): Promise<User | null> {
+  try {
+    return (await api<{ user: User }>("/v1/me")).user;
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 401) {
+      tokenStore.clear();
+      return null;
+    }
+    throw e;
+  }
+}
+
+function loginUrl() {
+  return `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 }
 
 /**
- * Loads the signed-in admin. Without a valid session it redirects to /login,
- * coming back to the current page afterwards.
+ * Renders `children` with the signed-in admin. Without a valid session it
+ * redirects to /login, coming back to the current page afterwards.
  */
-export function useRequireUser(): MeState {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+export function RequireUser({ children }: { children: (user: User) => ReactNode }) {
+  const token = useToken();
+  if (token === undefined) return <Loading />;
+  if (token === null) redirect(loginUrl());
+  return (
+    <Suspense fallback={<Loading />}>
+      <LoadUser>{children}</LoadUser>
+    </Suspense>
+  );
+}
 
-  const reload = useCallback(async () => {
-    const goLogin = () => router.replace(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
-    if (!tokenStore.get()) {
-      goLogin();
-      return;
-    }
-    try {
-      const me = await api<{ user: User }>("/v1/me");
-      setUser(me.user);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        tokenStore.clear();
-        goLogin();
-        return;
-      }
-      throw e;
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
+function LoadUser({ children }: { children: (user: User) => ReactNode }) {
+  const me = use(resource(ME, fetchMe));
+  if (!me.ok) return <p className="p-10 text-center text-sm text-red-600">{me.error}</p>;
+  if (!me.value) redirect(loginUrl());
+  return children(me.value);
+}
 
-  useEffect(() => {
-    reload();
-  }, [reload, pathname]);
-
-  return { user, loading, reload };
+/** Call after signing in, so the next page loads the new session. */
+export function sessionChanged() {
+  invalidate(ME);
 }
 
 export async function signOut() {

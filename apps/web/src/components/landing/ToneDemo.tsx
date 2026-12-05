@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tone, TONES } from "@/lib/api";
+import { TONES, type Tone } from "@/lib/tones";
 
 // Fixed examples: the landing page never calls the API.
 const ORIGINAL = "hey, i need the report by friday. its already late and the client keep asking about it.";

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api, tokenStore, User } from "@/lib/api";
+import { sessionChanged } from "@/lib/auth";
 import { ErrorText, Logo } from "./ui";
 
 /** Sign-in for the admin panel. The app itself has no accounts. */
@@ -25,6 +26,7 @@ export function AuthForm() {
         body: Object.fromEntries(form.entries()),
       });
       tokenStore.set(res.token);
+      sessionChanged();
       router.replace(next);
     } catch (err) {
       setError((err as Error).message);

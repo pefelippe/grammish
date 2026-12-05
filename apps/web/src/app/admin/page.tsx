@@ -1,34 +1,53 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, use, useState } from "react";
 import {
   AdminProvider, api, compact, PROVIDER_LABEL, ProviderBreakdown, ProviderName, ProviderTestResult, UsageDay, usd,
 } from "@/lib/api";
-import { useRequireUser } from "@/lib/auth";
+import { RequireUser } from "@/lib/auth";
+import { invalidate, resource } from "@/lib/resource";
 import { AppHeader, Card, DailyBars, ErrorText, Spinner, Stat } from "@/components/ui";
 
+interface Usage {
+  days: UsageDay[];
+  total: UsageDay;
+  by_provider: ProviderBreakdown[];
+  installs: { total: number; active_7d: number; new_7d: number };
+}
+
+interface ProvidersState {
+  providers: AdminProvider[];
+  default_provider: ProviderName;
+}
+
+const USAGE = "admin/usage";
+const PROVIDERS = "admin/providers";
+
 export default function Admin() {
-  const { user, loading } = useRequireUser();
-  if (loading || !user) return <><AppHeader user={user} /><Spinner /></>;
   return (
-    <>
-      <AppHeader user={user} />
-      <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
-        <h1 className="font-display text-3xl font-semibold tracking-tight">Admin</h1>
-        <UsageOverview />
-        <ProvidersCard />
-      </main>
-    </>
+    <RequireUser>
+      {(user) => (
+        <>
+          <AppHeader user={user} />
+          <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+            <h1 className="font-display text-3xl font-semibold tracking-tight">Admin</h1>
+            <Suspense fallback={<Spinner />}>
+              <UsageOverview />
+            </Suspense>
+            <Suspense fallback={<Spinner />}>
+              <ProvidersCard />
+            </Suspense>
+          </main>
+        </>
+      )}
+    </RequireUser>
   );
 }
 
 function UsageOverview() {
-  const [data, setData] = useState<{
-    days: UsageDay[]; total: UsageDay; by_provider: ProviderBreakdown[];
-    installs: { total: number; active_7d: number; new_7d: number };
-  } | null>(null);
-  useEffect(() => { api<typeof data>("/v1/admin/usage").then(setData); }, []);
-  if (!data) return null;
+  const res = use(resource(USAGE, () => api<Usage>("/v1/admin/usage")));
+  if (!res.ok) return <ErrorText>{res.error}</ErrorText>;
+  const data = res.value;
   return (
     <Card title="Usage" description="Last 30 days. Cost is estimated from the provider prices below; calls made with people's own keys cost $0.">
       <div className="mb-3 grid grid-cols-3 gap-3">
@@ -68,15 +87,21 @@ function UsageOverview() {
 }
 
 function ProvidersCard() {
-  const [providers, setProviders] = useState<AdminProvider[]>([]);
-  const [def, setDef] = useState<ProviderName>("anthropic");
+  const res = use(resource(PROVIDERS, () => api<ProvidersState>("/v1/admin/providers")));
+  if (!res.ok) return <ErrorText>{res.error}</ErrorText>;
+  return <ProvidersEditor initial={res.value} />;
+}
+
+function ProvidersEditor({ initial }: { initial: ProvidersState }) {
+  const [providers, setProviders] = useState(initial.providers);
+  const [def, setDef] = useState(initial.default_provider);
   const [error, setError] = useState("");
 
-  const apply = (r: { providers: AdminProvider[]; default_provider: ProviderName }) => {
+  const apply = (r: ProvidersState) => {
+    invalidate(PROVIDERS); // the cached list is stale now
     setProviders(r.providers);
     setDef(r.default_provider);
   };
-  useEffect(() => { api<Parameters<typeof apply>[0]>("/v1/admin/providers").then(apply); }, []);
 
   async function update(name: ProviderName, body: Record<string, unknown>) {
     setError("");
@@ -91,6 +116,7 @@ function ProvidersCard() {
     setError("");
     try {
       await api("/v1/admin/default-provider", { method: "PUT", body: { provider: name } });
+      invalidate(PROVIDERS);
       setDef(name);
     } catch (err) {
       setError((err as Error).message);
@@ -102,7 +128,8 @@ function ProvidersCard() {
       <ErrorText>{error}</ErrorText>
       <div className="space-y-4">
         {providers.map((p) => (
-          <ProviderRow key={p.name} p={p} isDefault={p.name === def} onUpdate={(b) => update(p.name, b)} onMakeDefault={() => makeDefault(p.name)} />
+          // updated_at changes on every save, so the row remounts with the saved values.
+          <ProviderRow key={`${p.name}-${p.updated_at}`} p={p} isDefault={p.name === def} onUpdate={(b) => update(p.name, b)} onMakeDefault={() => makeDefault(p.name)} />
         ))}
       </div>
     </Card>
@@ -133,12 +160,6 @@ function ProviderRow({ p, isDefault, onUpdate, onMakeDefault }: {
       setTesting(false);
     }
   }
-
-  useEffect(() => {
-    setModel(p.default_model);
-    setInPrice(String(p.input_price));
-    setOutPrice(String(p.output_price));
-  }, [p]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
