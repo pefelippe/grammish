@@ -25,7 +25,7 @@ export function PausedScreen({ pause }: { pause: PauseEvent }) {
 
 /** True when the status needs the whole panel (offline, limits, errors). */
 export function isProblem(status: StatusEvent) {
-  return status.state !== "watching" && status.state !== "checking";
+  return status.state !== "watching" && status.state !== "checking" && status.state !== "loading";
 }
 
 /** The full-panel message for a problem status. */

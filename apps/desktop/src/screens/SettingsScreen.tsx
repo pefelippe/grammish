@@ -2,6 +2,7 @@ import { Suspense, use, useState } from "react";
 import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
 import { DebugPanel } from "../components/DebugPanel";
+import { PersonalSection } from "../components/PersonalSection";
 import { ModelDownload } from "../components/ModelSetup";
 import { gb, useLocal } from "../lib/local";
 import { useT } from "../i18n";
@@ -51,6 +52,13 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
           <input type="checkbox" role="switch" className="switch" checked={draft.overlay} onChange={(e) => edit({ overlay: e.target.checked })} />
         </label>
 
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.spellingOnlyLabel}</span>
+            <span className="hint block">{t.spellingOnlyHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.spelling_only} onChange={(e) => edit({ spelling_only: e.target.checked })} />
+        </label>
         <fieldset>
           <legend className="eyebrow">{t.tone}</legend>
           <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
@@ -65,6 +73,8 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
           </select>
         </label>
 
+        <hr className="divider" />
+        <PersonalSection />
         <hr className="divider" />
         <Suspense fallback={null}>
           <UpdatesField />

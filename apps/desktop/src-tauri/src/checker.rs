@@ -188,12 +188,10 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 let (app, client, session, overlay) = (app.clone(), client.clone(), session.clone(), overlay.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     let settings = client.settings();
-                    if client.ai().needs_model(&settings) {
-                        emit_status(&app, "no_model", String::new());
+                    if client.ai().is_off_in(&snap.app) {
+                        overlay.send(overlay::Msg::Clear);
                         return;
                     }
-                    let ready = client.gateway().ready();
-                    emit_status(&app, if ready { "checking" } else { "loading" }, snap.app.clone());
                     let req = CheckRequest {
                         text: snap.text.clone(),
                         app: snap.app.clone(),
@@ -202,6 +200,38 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                         explain_in: Lang::parse(crate::client::ui_language(&settings)),
                     };
                     let gateway = client.gateway();
+                    let publish = |suggestions: Vec<Suggestion>, elapsed_ms: u64, provider: String, model: String, count: bool| {
+                        let stats = {
+                            let mut s = session.lock().unwrap();
+                            if count {
+                                s.checks += 1;
+                                s.suggestions += suggestions.len() as u32;
+                                if !snap.app.is_empty() { s.apps.insert(snap.app.clone()); }
+                            }
+                            SessionStats { checks: s.checks, suggestions: s.suggestions, apps: s.apps.len() as u32 }
+                        };
+                        overlay.send(overlay::Msg::Show { text: snap.text.clone(), suggestions: suggestions.clone() });
+                        let _ = app.emit("suggestions", SuggestionsEvent {
+                            app: snap.app.clone(), text: snap.text.clone(),
+                            suggestions, elapsed_ms, provider, model, session: stats,
+                        });
+                    };
+                    // The dictionaries answer at once; the model's answer replaces theirs.
+                    let started = Instant::now();
+                    let spelling = gateway.spell(&req);
+                    if settings.spelling_only {
+                        publish(spelling, started.elapsed().as_millis() as u64, "spelling".into(), "hunspell".into(), true);
+                        emit_status(&app, "watching", String::new());
+                        return;
+                    }
+                    if !spelling.is_empty() {
+                        publish(spelling, started.elapsed().as_millis() as u64, "spelling".into(), "hunspell".into(), false);
+                    }
+                    if client.ai().needs_model(&settings) {
+                        emit_status(&app, "no_model", String::new());
+                        return;
+                    }
+                    emit_status(&app, if gateway.ready() { "checking" } else { "loading" }, snap.app.clone());
                     let mut resp = gateway.check(&req, &CancellationToken::new()).await;
                     // While the model loads, try again every few seconds; new typing aborts this task.
                     let waiting = Instant::now();
@@ -210,24 +240,9 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                         tokio::time::sleep(Duration::from_secs(2)).await;
                         resp = gateway.check(&req, &CancellationToken::new()).await;
                     }
-                    if resp.is_err() {
-                        overlay.send(overlay::Msg::Clear);
-                    }
                     match resp {
                         Ok(resp) => {
-                            let stats = {
-                                let mut s = session.lock().unwrap();
-                                s.checks += 1;
-                                s.suggestions += resp.suggestions.len() as u32;
-                                if !snap.app.is_empty() { s.apps.insert(snap.app.clone()); }
-                                SessionStats { checks: s.checks, suggestions: s.suggestions, apps: s.apps.len() as u32 }
-                            };
-                            overlay.send(overlay::Msg::Show { text: snap.text.clone(), suggestions: resp.suggestions.clone() });
-                            let _ = app.emit("suggestions", SuggestionsEvent {
-                                app: snap.app, text: snap.text,
-                                suggestions: resp.suggestions, elapsed_ms: resp.elapsed_ms,
-                                provider: resp.engine, model: resp.model, session: stats,
-                            });
+                            publish(resp.suggestions, resp.elapsed_ms, resp.engine, resp.model, true);
                             emit_status(&app, "watching", String::new());
                         }
                         Err(AiError::Cancelled) => {}

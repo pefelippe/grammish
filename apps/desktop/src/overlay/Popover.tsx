@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useT } from "../i18n";
 import { Why } from "../components/Why";
+import { commands } from "../lib/commands";
 import { acceptSuggestion, dismissSuggestion, usePopover } from "../lib/overlay";
 
 /** The card over the words: the fix, why, and Accept / Copy / Dismiss. */
@@ -28,7 +29,10 @@ export function Popover() {
           {applying ? t.applying : t.accept}
         </button>
         <button className="btn-ghost small" onClick={() => void copy()}>{copied === seq ? t.copied : t.copy}</button>
-        <button className="btn-ghost small push" onClick={() => dismissSuggestion(view.id)}>{t.dismiss}</button>
+        {view.kind === "spelling" && (
+          <button className="btn-ghost small" onClick={() => { void commands.addWord(view.original); dismissSuggestion(view.id); }}>{t.addToDictionary}</button>
+        )}
+        <button className="btn-ghost small push" onClick={() => { void commands.recordDismiss(view.original, view.replacement); dismissSuggestion(view.id); }}>{t.dismiss}</button>
       </div>
     </div>
   );

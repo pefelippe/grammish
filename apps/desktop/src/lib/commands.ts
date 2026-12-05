@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DebugInfo, Lang, LocalStatus, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
+import type { DebugInfo, Lang, LocalStatus, Personal, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
 
 /** Typed wrappers over the Tauri commands registered in src-tauri/src/lib.rs. */
 export const commands = {
@@ -17,6 +17,12 @@ export const commands = {
   downloadModel: (id: string) => invoke<void>("download_model", { id }),
   cancelDownload: () => invoke<void>("cancel_download"),
   debugInfo: () => invoke<DebugInfo>("debug_info"),
+  personal: () => invoke<Personal>("personal"),
+  addWord: (word: string) => invoke<Personal>("add_word", { word }),
+  removeWord: (word: string) => invoke<Personal>("remove_word", { word }),
+  setAppOff: (app: string, off: boolean) => invoke<Personal>("set_app_off", { app, off }),
+  recordDismiss: (original: string, replacement: string) => invoke<void>("record_dismiss", { original, replacement }),
+  forgetDismissed: () => invoke<Personal>("forget_dismissed"),
 };
 
 /** A finished call: the value, or the error message the Rust side returned. */

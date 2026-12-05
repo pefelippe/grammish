@@ -76,7 +76,7 @@ impl Ai {
         let store = match Store::open(&data.join("grammish.db")) {
             Ok(s) => Some(Arc::new(s)),
             Err(e) => {
-                tracing::warn!("store: {e}");
+                eprintln!("store: {e}");
                 None
             }
         };
@@ -87,6 +87,16 @@ impl Ai {
             gateway.set_muted(s.muted_changes());
         }
         let log_dir = app.path().app_log_dir().unwrap_or_else(|_| data.clone());
+        // Dictionaries load in the background (about a tenth of a second).
+        let dicts = std::env::var("GRAMMISH_DICTS").map(PathBuf::from).unwrap_or_else(|_| app.path().resource_dir().unwrap_or_default().join("dicts"));
+        let g = gateway.clone();
+        std::thread::spawn(move || {
+            let speller = grammish_core::spell::Speller::load(&dicts);
+            if speller.is_empty() {
+                eprintln!("no dictionaries in {}", dicts.display());
+            }
+            g.set_speller(Arc::new(speller));
+        });
         Self {
             gateway,
             store,
@@ -108,6 +118,11 @@ impl Ai {
     /// Points the gateway at the engine the settings pick, starting the
     /// local model server when it is the one.
     pub fn apply(&self, s: &Settings) {
+        if s.spelling_only {
+            *self.local.lock().unwrap() = None; // frees the model's memory
+            self.gateway.set_engine(None);
+            return;
+        }
         if let Some(p) = Provider::parse(&s.provider) {
             *self.local.lock().unwrap() = None; // stops the local server
             self.gateway.set_engine(s.active_key().map(|k| Arc::new(Remote::new(p, k, &s.model)) as Arc<dyn Engine>));
@@ -151,7 +166,8 @@ impl Ai {
 
     /// The local model is the choice but isn't downloaded yet.
     pub fn needs_model(&self, s: &Settings) -> bool {
-        Provider::parse(&s.provider).is_none() && external_url().is_none() && !download::is_present(&self.models_dir, self.selected_model(s))
+        !s.spelling_only
+            && Provider::parse(&s.provider).is_none() && external_url().is_none() && !download::is_present(&self.models_dir, self.selected_model(s))
     }
 
     pub fn status(&self, s: &Settings) -> LocalStatus {
@@ -227,6 +243,11 @@ impl Ai {
             self.gateway.set_muted(s.muted_changes());
         }
     }
+
+    /// Apps where Grammish stays quiet.
+    pub fn is_off_in(&self, app: &str) -> bool {
+        self.store.as_ref().is_some_and(|s| s.apps_off().iter().any(|a| a.eq_ignore_ascii_case(app)))
+    }
 }
 
 /// A cloud provider is picked but has no key yet.
@@ -271,4 +292,75 @@ pub async fn debug_info(ai: tauri::State<'_, Arc<Ai>>) -> Result<DebugInfo, Stri
         audit: ai.store.as_ref().map(|s| s.recent_audit(20)).unwrap_or_default(),
         log_dir: ai.log_dir.display().to_string(),
     })
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+/// The person's dictionary and the apps Grammish is off in.
+#[derive(Serialize)]
+pub struct Personal {
+    words: Vec<String>,
+    apps_off: Vec<String>,
+    muted: Vec<(String, String)>,
+}
+
+fn personal_of(ai: &Ai) -> Personal {
+    let s = ai.store.as_ref();
+    Personal {
+        words: s.map(|s| s.words()).unwrap_or_default(),
+        apps_off: s.map(|s| s.apps_off()).unwrap_or_default(),
+        muted: s.map(|s| s.muted_changes()).unwrap_or_default(),
+    }
+}
+
+#[tauri::command]
+pub fn personal(ai: tauri::State<'_, Arc<Ai>>) -> Personal {
+    personal_of(&ai)
+}
+
+/// Adds a word to the personal dictionary: never marked again.
+#[tauri::command]
+pub fn add_word(ai: tauri::State<'_, Arc<Ai>>, word: String) -> Result<Personal, String> {
+    let store = ai.store.as_ref().ok_or("No local storage on this computer.")?;
+    store.add_word(&word, now_ms());
+    ai.reload_personal();
+    Ok(personal_of(&ai))
+}
+
+#[tauri::command]
+pub fn remove_word(ai: tauri::State<'_, Arc<Ai>>, word: String) -> Result<Personal, String> {
+    let store = ai.store.as_ref().ok_or("No local storage on this computer.")?;
+    store.remove_word(&word);
+    ai.reload_personal();
+    Ok(personal_of(&ai))
+}
+
+/// Turns Grammish off (or back on) in an app.
+#[tauri::command]
+pub fn set_app_off(ai: tauri::State<'_, Arc<Ai>>, app: String, off: bool) -> Result<Personal, String> {
+    let store = ai.store.as_ref().ok_or("No local storage on this computer.")?;
+    store.set_app_off(&app, off);
+    Ok(personal_of(&ai))
+}
+
+/// Counts a dismissed suggestion; after a few, that change stops appearing.
+#[tauri::command]
+pub fn record_dismiss(ai: tauri::State<'_, Arc<Ai>>, original: String, replacement: String) {
+    if let Some(store) = ai.store.as_ref() {
+        if store.dismiss(&original, &replacement) >= grammish_core::store::DISMISS_LIMIT {
+            ai.reload_personal();
+        }
+    }
+}
+
+/// Forgets every dismissed change.
+#[tauri::command]
+pub fn forget_dismissed(ai: tauri::State<'_, Arc<Ai>>) -> Personal {
+    if let Some(store) = ai.store.as_ref() {
+        store.forget_feedback();
+        ai.reload_personal();
+    }
+    personal_of(&ai)
 }

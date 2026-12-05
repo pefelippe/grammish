@@ -35,6 +35,10 @@ jobs:
       - run: apps/desktop/scripts/fetch-llama.sh windows
         shell: bash
 
+      # The spelling dictionaries (pinned, checksum checked).
+      - run: apps/desktop/scripts/fetch-dicts.sh
+        shell: bash
+
       # tauri::generate_context! embeds the built UI, so build it first.
       - run: pnpm --dir apps/desktop build
 

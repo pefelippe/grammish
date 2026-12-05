@@ -16,7 +16,7 @@ fn marker(n: usize) -> String {
 }
 
 /// Finds the spans to protect, by byte range, without overlaps.
-fn find(s: &str, words: &[String]) -> Vec<Range<usize>> {
+pub fn find(s: &str, words: &[String]) -> Vec<Range<usize>> {
     let mut out: Vec<Range<usize>> = Vec::new();
     let push = |r: Range<usize>, out: &mut Vec<Range<usize>>| {
         if !r.is_empty() && !out.iter().any(|o| r.start < o.end && o.start < r.end) {

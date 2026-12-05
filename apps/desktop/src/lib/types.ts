@@ -60,6 +60,14 @@ export interface Settings {
   keys: Record<string, string>; // the person's own API key, by provider
   ui_language: "" | Lang; // "" = follow the computer
   overlay: boolean; // suggestions over the text
+  spelling_only: boolean; // dictionaries only, the AI model off
+}
+
+/** The person's words, the apps Grammish is off in, and changes muted by dismissing them. */
+export interface Personal {
+  words: string[];
+  apps_off: string[];
+  muted: [string, string][];
 }
 
 export interface ProvidersResponse {

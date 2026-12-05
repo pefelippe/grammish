@@ -59,6 +59,7 @@ pub struct Gateway {
     /// Consecutive failures, and until when calls fail fast.
     breaker: std::sync::Mutex<(u32, Option<Instant>)>,
     store: RwLock<Option<Arc<crate::store::Store>>>,
+    speller: RwLock<Option<Arc<crate::spell::Speller>>>,
     pub log: CallLog,
 }
 
@@ -84,6 +85,22 @@ impl Gateway {
 
     pub fn set_muted(&self, muted: Vec<(String, String)>) {
         *self.muted.write().unwrap() = muted;
+    }
+
+    pub fn set_speller(&self, speller: Arc<crate::spell::Speller>) {
+        *self.speller.write().unwrap() = Some(speller);
+    }
+
+    fn unmuted(&self, list: Vec<Suggestion>) -> Vec<Suggestion> {
+        let muted = self.muted.read().unwrap();
+        list.into_iter().filter(|s| !muted.iter().any(|(o, r)| *o == s.original && *r == s.replacement)).collect()
+    }
+
+    /// Spelling only, from the dictionaries: instant, no model.
+    pub fn spell(&self, req: &CheckRequest) -> Vec<Suggestion> {
+        let Some(speller) = self.speller.read().unwrap().clone() else { return vec![] };
+        let words = self.words.read().unwrap().clone();
+        crate::spell::merge(self.unmuted(speller.check(truncate(&req.text), req.lang, &words)), vec![])
     }
 
     /// Call records also go to the store, for the debug panel.
@@ -164,11 +181,8 @@ impl Gateway {
                 (s, format!("correct-{}", prompts::correct().version), calls, cached)
             }
         };
-        let muted = self.muted.read().unwrap().clone();
-        let mut suggestions: Vec<Suggestion> = suggestions.into_iter().filter(|s| !muted.iter().any(|(o, r)| *o == s.original && *r == s.replacement)).collect();
-        for (i, s) in suggestions.iter_mut().enumerate() {
-            s.id = i as u32;
-        }
+        // The dictionaries' marks stay where the model said nothing.
+        let suggestions = crate::spell::merge(self.spell(req), self.unmuted(suggestions));
         let elapsed_ms = started.elapsed().as_millis() as u64;
         tracing::info!(engine = engine.id(), model = engine.model(), version, calls, elapsed_ms, found = suggestions.len(), "check");
         Ok(CheckOutput { suggestions, engine: engine.id().into(), model: engine.model().into(), prompt_version: version, elapsed_ms, calls, cached })

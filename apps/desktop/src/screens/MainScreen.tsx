@@ -1,7 +1,7 @@
 import { Why } from "../components/Why";
 import { ModelSetupScreen, needsModel } from "../components/ModelSetup";
 import { useLocal } from "../lib/local";
-import { sentenceAround } from "../lib/commands";
+import { commands, sentenceAround } from "../lib/commands";
 import { useState } from "react";
 import mark from "../mark.svg";
 import { IconCheck, IconGear } from "../components/icons";
@@ -10,7 +10,7 @@ import { PauseMenu } from "../components/PauseMenu";
 import { RewriteBox } from "../components/RewriteBox";
 import { ToneSwitch } from "../components/ToneSwitch";
 import { useT } from "../i18n";
-import { usePause, useResult, useStatus, type CheckResult } from "../lib/events";
+import { resultStore, usePause, useResult, useStatus, type CheckResult } from "../lib/events";
 import { setTone, useSettings } from "../lib/settings";
 import { providerLabel, type StatusEvent, type Suggestion, type Tone } from "../lib/types";
 import { isProblem, PausedScreen, ProblemScreen } from "./StatusScreens";
@@ -40,11 +40,12 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
 function TopBar({ status, onOpenSettings }: { status: StatusEvent; onOpenSettings: () => void }) {
   const t = useT();
   const checking = status.state === "checking";
+  const loading = status.state === "loading";
   return (
     <div className="topbar">
       <span className="inline-status">
-        <span className="dot" style={{ background: checking ? "var(--primary)" : "var(--success)" }} />
-        {checking ? t.checking(appName(status.message)) : t.watching}
+        <span className="dot" style={{ background: checking || loading ? "var(--primary)" : "var(--success)" }} />
+        {loading ? t.loadingTitle : checking ? t.checking(appName(status.message)) : t.watching}
       </span>
       <div className="row">
         <PauseMenu />
@@ -86,6 +87,12 @@ function Welcome() {
   );
 }
 
+/** Turns Grammish off in an app and clears what it showed there. */
+async function turnOff(app: string) {
+  await commands.setAppOff(app, true);
+  resultStore.set(null);
+}
+
 /**
  * Dismissed and copied suggestions belong to one result: each is stored with
  * the result's sequence number, so a new result starts clean without
@@ -99,7 +106,15 @@ function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
   const copiedId = copied?.seq === result.seq ? copied.id : null;
   const open = result.suggestions.filter((s) => !dismissedIds.includes(s.id));
 
-  const dismiss = (id: number) => setDismissed({ seq: result.seq, ids: [...dismissedIds, id] });
+  const hide = (id: number) => setDismissed({ seq: result.seq, ids: [...dismissedIds, id] });
+  function dismiss(s: Suggestion) {
+    hide(s.id);
+    void commands.recordDismiss(s.original, s.replacement);
+  }
+  function addWord(s: Suggestion) {
+    hide(s.id);
+    void commands.addWord(s.original);
+  }
   async function copy(s: Suggestion) {
     await navigator.clipboard.writeText(s.replacement);
     setCopied({ seq: result.seq, id: s.id });
@@ -126,7 +141,10 @@ function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
   return (
     <div className="body list">
       <div className="card snippet">
-        <div className="eyebrow">{result.app || t.text}</div>
+        <div className="row">
+          <div className="eyebrow grow">{result.app || t.text}</div>
+          {result.app && <button className="link-btn small-text" onClick={() => void turnOff(result.app)}>{t.turnOffHere}</button>}
+        </div>
         <Highlighted text={result.text} suggestions={open} />
       </div>
       <div className="list-head">
@@ -134,14 +152,14 @@ function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
         {copiedId !== null && <span className="muted small-text">{t.copiedClipboard}</span>}
       </div>
       {open.map((s) => (
-        <SuggestionCard key={s.id} s={s} text={result.text} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s.id)} />
+        <SuggestionCard key={s.id} s={s} text={result.text} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s)} onAddWord={() => addWord(s)} />
       ))}
       {rewrite}
     </div>
   );
 }
 
-function SuggestionCard({ s, text, copied, onCopy, onDismiss }: { s: Suggestion; text: string; copied: boolean; onCopy: () => void; onDismiss: () => void }) {
+function SuggestionCard({ s, text, copied, onCopy, onDismiss, onAddWord }: { s: Suggestion; text: string; copied: boolean; onCopy: () => void; onDismiss: () => void; onAddWord: () => void }) {
   const t = useT();
   return (
     <div className="card suggestion">
@@ -151,6 +169,7 @@ function SuggestionCard({ s, text, copied, onCopy, onDismiss }: { s: Suggestion;
       <div className="row">
         <button className="btn small" onClick={onCopy}>{copied ? t.copied : t.copyFix}</button>
         <button className="btn-ghost small" onClick={onDismiss}>{t.dismiss}</button>
+        {s.type === "spelling" && <button className="btn-ghost small" onClick={onAddWord}>{t.addToDictionary}</button>}
       </div>
     </div>
   );

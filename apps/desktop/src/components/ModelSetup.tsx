@@ -53,7 +53,7 @@ export function ModelSetupScreen({ onOpenSettings }: { onOpenSettings: () => voi
   const model = local?.models.find((m) => m.id === local.selected);
   return (
     <div className="screen">
-      <div className="body center-col">
+      <div className="body setup-col">
         <h1 className="display small">{t.setupTitle}</h1>
         <p className="section-body">{t.setupBody}</p>
         {model && <p className="hint">{t.setupModel(model.name, gb(model.bytes), local!.ram_gb)}</p>}

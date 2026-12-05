@@ -34,6 +34,8 @@ pub struct Settings {
     /// Show suggestions over the text (underlines and a popover). When off,
     /// they show only in the panel, which then stays on top.
     pub overlay: bool,
+    /// Only the dictionaries check spelling; the AI model is off and unloaded.
+    pub spelling_only: bool,
 }
 
 impl Settings {
@@ -54,7 +56,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true, spelling_only: false }
     }
 }
 
