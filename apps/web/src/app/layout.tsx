@@ -9,14 +9,14 @@ const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["500"], variable
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: "Grammish: write English you’re sure of, in every app", template: "%s · Grammish" },
+  title: { default: "Grammish: write with confidence, in every app", template: "%s · Grammish" },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
     url: "/",
-    title: "Grammish: write English you’re sure of, in every app",
+    title: "Grammish: write with confidence, in every app",
     description: SITE_DESCRIPTION,
   },
   twitter: { card: "summary_large_image" },

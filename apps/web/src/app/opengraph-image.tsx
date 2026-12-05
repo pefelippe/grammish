@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 
 // The preview card shown when the site is shared (Slack, LinkedIn, WhatsApp, X).
-export const alt = "Grammish: write English you’re sure of, in every app";
+export const alt = "Grammish: write with confidence, in English and Portuguese";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -27,9 +27,9 @@ export default function Image() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, letterSpacing: -2, maxWidth: 960 }}>
-            Write English you’re sure of, in every app.
+            Write with confidence, in every app.
           </div>
-          <div style={{ fontSize: 30, color: "#4A4F5A" }}>Suggestions as you type in Slack, Outlook, Word and your browser.</div>
+          <div style={{ fontSize: 30, color: "#4A4F5A" }}>English and Brazilian Portuguese, in Slack, Outlook, Word and your browser.</div>
         </div>
         <div style={{ display: "flex", gap: 14 }}>
           {CHIPS.map((c) => (
