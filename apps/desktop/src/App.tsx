@@ -3,6 +3,7 @@ import { STRINGS } from "./i18n";
 import { commands, settle, type Result } from "./lib/commands";
 import { useSettings } from "./lib/settings";
 import type { ProvidersResponse } from "./lib/types";
+import { UpdateBar } from "./components/UpdateBar";
 import { MainScreen } from "./screens/MainScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 
@@ -25,6 +26,7 @@ function Panel() {
 
   return (
     <>
+      <UpdateBar />
       <MainScreen onOpenSettings={() => setSettings(settle(commands.listProviders()))} />
       {settings && <SettingsScreen providers={settings} onClose={() => setSettings(null)} />}
     </>
