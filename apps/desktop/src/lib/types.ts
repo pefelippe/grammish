@@ -1,0 +1,77 @@
+// Shapes shared with the Rust core. Keep in step with src-tauri/src/checker.rs
+// (events) and src-tauri/src/client.rs (settings and commands).
+
+export type Lang = "en" | "pt-BR";
+
+export type Kind = "spelling" | "grammar" | "clarity" | "tone";
+
+export type Tone = "neutral" | "formal" | "casual";
+export const TONES: Tone[] = ["neutral", "formal", "casual"];
+
+export interface Suggestion {
+  id: number;
+  start: number; // UTF-16 offsets, same unit as JS strings
+  end: number;
+  original: string;
+  replacement: string;
+  type: Kind;
+  explanation: string;
+}
+
+export interface SessionStats {
+  checks: number;
+  suggestions: number;
+  apps: number;
+}
+
+/** Payload of the "suggestions" event. */
+export interface SuggestionsEvent {
+  app: string;
+  text: string;
+  suggestions: Suggestion[];
+  elapsed_ms: number;
+  provider: string;
+  model: string;
+  session: SessionStats;
+}
+
+export type CheckState =
+  | "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
+  | "error" | "unsupported" | "daily_limit";
+
+/** Payload of the "status" event. */
+export interface StatusEvent {
+  state: CheckState;
+  message: string;
+}
+
+/** Payload of the "pause" event. */
+export interface PauseEvent {
+  paused: boolean;
+  /** When a timed pause ends, in ms since the Unix epoch. */
+  until_ms: number | null;
+}
+
+/** Saved on this computer. */
+export interface Settings {
+  tone: Tone;
+  provider: string; // "" = Grammish's default
+  model: string; // "" = the provider's default
+  own_key: string;
+  ui_language: "" | Lang; // "" = follow the computer
+}
+
+export interface ProvidersResponse {
+  providers: { name: string; default_model: string }[];
+  default_provider: string;
+}
+
+export interface RewriteResult {
+  rewrite: string;
+  summary: string;
+}
+
+export const PROVIDER_LABEL: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
+export const KNOWN_PROVIDERS = ["anthropic", "openai", "gemini"];
+
+export const providerLabel = (name: string) => PROVIDER_LABEL[name] ?? name;
