@@ -6,7 +6,44 @@ mod monitor;
 mod overlay;
 
 use checker::Paused;
-use tauri::Manager;
+use std::sync::Arc;
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::TrayIconBuilder;
+use tauri::{AppHandle, Manager};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Pauses or resumes everything at once: the kill switch.
+fn toggle_pause(app: &AppHandle) {
+    let paused = app.state::<Paused>();
+    let now = paused.check(app);
+    paused.set(app, !now, None);
+}
+
+/// The tray icon: open the panel, pause or resume, quit (which also stops
+/// the model server).
+fn tray(app: &AppHandle) -> tauri::Result<()> {
+    let show = MenuItem::with_id(app, "show", "Open Grammish", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", "Pause or resume (Ctrl+Alt+G)", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Grammish", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &pause, &quit])?;
+    let mut builder = TrayIconBuilder::with_id("main").tooltip("Grammish").menu(&menu).on_menu_event(|app, e| match e.id.as_ref() {
+        "show" => {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.show();
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }
+        "pause" => toggle_pause(app),
+        "quit" => app.exit(0),
+        _ => {}
+    });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
+}
 
 /// Pauses (optionally for some minutes) or resumes monitoring.
 #[tauri::command]
@@ -45,14 +82,32 @@ fn open_in_browser(url: &str) -> std::io::Result<()> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let paused = Paused::default();
+    let kill_switch = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG);
     tauri::Builder::default()
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(move |app, shortcut, event| {
+                    if shortcut == &kill_switch && event.state() == ShortcutState::Pressed {
+                        toggle_pause(app);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(paused.clone())
-        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion])
+        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion])
         .setup(move |app| {
-            let client = client::Client::load(app.handle());
+            let ai = Arc::new(ai::Ai::new(app.handle()));
+            app.manage(ai.clone());
+            let client = client::Client::load(app.handle(), ai);
             app.manage(client.clone());
+            if let Err(e) = app.global_shortcut().register(kill_switch) {
+                eprintln!("shortcut: {e}");
+            }
+            if let Err(e) = tray(app.handle()) {
+                eprintln!("tray: {e}");
+            }
             client::panel_on_top(app.handle(), &client.settings());
             if let Err(e) = overlay::create_windows(app.handle()) {
                 eprintln!("overlay windows: {e}");

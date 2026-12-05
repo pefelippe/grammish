@@ -69,16 +69,16 @@ pub fn panel_on_top(app: &AppHandle, s: &Settings) {
 pub struct Client {
     dir: Option<PathBuf>,
     settings: Arc<Mutex<Settings>>,
-    gateway: Arc<Gateway>,
+    ai: Arc<crate::ai::Ai>,
 }
 
 impl Client {
-    pub fn load(app: &AppHandle) -> Self {
+    pub fn load(app: &AppHandle, ai: Arc<crate::ai::Ai>) -> Self {
         let dir = app.path().app_config_dir().ok();
         let read = |name: &str| dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(name)).ok());
         let settings = read("settings.json").and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default().migrate();
-        let gateway = crate::ai::gateway(&settings);
-        Self { dir, settings: Arc::new(Mutex::new(settings)), gateway }
+        ai.apply(&settings);
+        Self { dir, settings: Arc::new(Mutex::new(settings)), ai }
     }
 
     pub fn settings(&self) -> Settings {
@@ -86,7 +86,11 @@ impl Client {
     }
 
     pub fn gateway(&self) -> Arc<Gateway> {
-        self.gateway.clone()
+        self.ai.gateway.clone()
+    }
+
+    pub fn ai(&self) -> &crate::ai::Ai {
+        &self.ai
     }
 
     pub fn save_settings(&self, app: &AppHandle, mut s: Settings) -> Result<Settings, String> {
@@ -105,7 +109,7 @@ impl Client {
         }
         self.write("settings.json", &serde_json::to_string_pretty(&s).unwrap())?;
         *self.settings.lock().unwrap() = s.clone();
-        self.gateway.set_engine(crate::ai::engine_for(&s));
+        self.ai.apply(&s);
         let _ = app.emit("settings", &s);
         panel_on_top(app, &s);
         Ok(s)

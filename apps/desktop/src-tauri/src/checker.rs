@@ -56,7 +56,7 @@ impl Paused {
     }
 
     /// True while paused; ends an expired timed pause (and tells the UI).
-    fn check(&self, app: &AppHandle) -> bool {
+    pub(crate) fn check(&self, app: &AppHandle) -> bool {
         let expired = {
             let st = self.0.lock().unwrap();
             if !st.paused {
@@ -106,7 +106,7 @@ struct Session {
 
 #[derive(Clone, Serialize)]
 struct StatusEvent {
-    /// "watching" | "checking" | "offline" | "loading" | "provider_error" | "no_key"
+    /// "watching" | "checking" | "offline" | "loading" | "no_model" | "provider_error" | "no_key"
     /// | "error" | "unsupported"
     state: &'static str,
     message: String,
@@ -187,8 +187,13 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 last_checked = Some(snap.clone());
                 let (app, client, session, overlay) = (app.clone(), client.clone(), session.clone(), overlay.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
-                    emit_status(&app, "checking", snap.app.clone());
                     let settings = client.settings();
+                    if client.ai().needs_model(&settings) {
+                        emit_status(&app, "no_model", String::new());
+                        return;
+                    }
+                    let ready = client.gateway().ready();
+                    emit_status(&app, if ready { "checking" } else { "loading" }, snap.app.clone());
                     let req = CheckRequest {
                         text: snap.text.clone(),
                         app: snap.app.clone(),
@@ -196,7 +201,15 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                         tone: Tone::parse(&settings.tone),
                         explain_in: Lang::parse(crate::client::ui_language(&settings)),
                     };
-                    let resp = client.gateway().check(&req, &CancellationToken::new()).await;
+                    let gateway = client.gateway();
+                    let mut resp = gateway.check(&req, &CancellationToken::new()).await;
+                    // While the model loads, try again every few seconds; new typing aborts this task.
+                    let waiting = Instant::now();
+                    while matches!(resp, Err(AiError::ModelLoading)) && waiting.elapsed() < Duration::from_secs(240) {
+                        emit_status(&app, "loading", String::new());
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                        resp = gateway.check(&req, &CancellationToken::new()).await;
+                    }
                     if resp.is_err() {
                         overlay.send(overlay::Msg::Clear);
                     }

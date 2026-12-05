@@ -1,6 +1,9 @@
 import { Suspense, use, useState } from "react";
 import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
+import { DebugPanel } from "../components/DebugPanel";
+import { ModelDownload } from "../components/ModelSetup";
+import { gb, useLocal } from "../lib/local";
 import { useT } from "../i18n";
 import { commands, modelsFor, type Result } from "../lib/commands";
 import { parseKeyPaste } from "../lib/keys";
@@ -66,6 +69,7 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
         <Suspense fallback={null}>
           <UpdatesField />
         </Suspense>
+        <DebugPanel />
 
         {error && <p className="error-text">{error}</p>}
       </div>
@@ -99,7 +103,8 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
   const [typed, setTyped] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [note, setNote] = useState<Note>(listError ? { text: listError, ok: false } : null);
-  const names = Array.from(new Set([...KNOWN_PROVIDERS, ...(list?.providers.map((p) => p.name) ?? [])]));
+  const names = Array.from(new Set([...KNOWN_PROVIDERS, ...(list?.providers.map((p) => p.name) ?? [])])).filter((n) => n !== "local");
+  const localOn = !draft.provider || draft.provider === "local";
   const modelOf = (name: string) => list?.providers.find((p) => p.name === name)?.default_model ?? t.defaultModel;
 
   // One edit() per event: edit spreads the draft it closed over, so a second call would undo the first.
@@ -149,6 +154,7 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
       {note && <p className={note.ok ? "note-ok" : "hint"}>{note.text}</p>}
 
       <div className="provider-list" role="radiogroup" aria-label={t.aiProvider}>
+        <LocalRow on={localOn} model={localOn ? draft.model : ""} onPick={() => { edit({ provider: "", model: "" }); setNote(null); }} onModel={(model) => edit({ model })} />
         {names.map((name) => {
           const key = draft.keys[name];
           const on = draft.provider === name;
@@ -170,9 +176,8 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
           );
         })}
       </div>
-      {!draft.provider && <p className="hint">{t.usingDefault(providerLabel(list?.default_provider || "anthropic"))}</p>}
 
-      {draft.provider && draft.keys[draft.provider] && (
+      {!localOn && draft.keys[draft.provider] && (
         <label className="field">
           <span className="eyebrow">{t.model}</span>
           <Suspense fallback={<select className="input" disabled><option>{t.loadingModels}</option></select>}>
@@ -185,6 +190,41 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
         </label>
       )}
     </section>
+  );
+}
+
+/** The model on this computer: pick one from the catalog and download it. */
+function LocalRow({ on, model, onPick, onModel }: { on: boolean; model: string; onPick: () => void; onModel: (id: string) => void }) {
+  const t = useT();
+  const local = useLocal();
+  const id = model || local?.recommended || "";
+  const entry = local?.models.find((m) => m.id === id);
+  return (
+    <div className="provider-row local-row">
+      <button role="radio" aria-checked={on} className="provider-pick" onClick={onPick}>
+        <span className={on ? "radio on" : "radio"} />
+        <span className="provider-text">
+          <span className="provider-name">{t.onThisComputer}</span>
+          <span className="provider-sub">{entry ? t.localSub(entry.name, entry.downloaded) : t.loading}</span>
+        </span>
+      </button>
+      {on && entry?.downloaded && <span className="badge">{t.inUse}</span>}
+      {on && local && (
+        <div className="local-detail">
+          <label className="field">
+            <span className="eyebrow">{t.localModel}</span>
+            <select className="input" value={id} onChange={(e) => onModel(e.target.value === local.recommended ? "" : e.target.value)}>
+              {local.models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} · {gb(m.bytes)} GB{m.id === local.recommended ? ` · ${t.recommendedTag}` : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <ModelDownload modelId={id} />
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Lang, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
+import type { DebugInfo, Lang, LocalStatus, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
 
 /** Typed wrappers over the Tauri commands registered in src-tauri/src/lib.rs. */
 export const commands = {
@@ -13,6 +13,10 @@ export const commands = {
   listModels: (provider: string, key: string) => invoke<string[]>("list_models", { provider, key }),
   openKeyPage: (provider: string) => invoke<void>("open_key_page", { provider }),
   setPaused: (value: boolean, minutes?: number) => invoke<void>("set_paused", { value, minutes: minutes ?? null }),
+  localStatus: () => invoke<LocalStatus>("local_status"),
+  downloadModel: (id: string) => invoke<void>("download_model", { id }),
+  cancelDownload: () => invoke<void>("cancel_download"),
+  debugInfo: () => invoke<DebugInfo>("debug_info"),
 };
 
 /** A finished call: the value, or the error message the Rust side returned. */

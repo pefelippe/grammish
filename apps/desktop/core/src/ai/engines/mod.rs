@@ -83,6 +83,10 @@ pub trait Engine: Send + Sync {
     fn size(&self) -> ModelSize;
     /// True when text sent to this engine leaves the computer.
     fn remote(&self) -> bool;
+    /// False while the engine is starting (a local model loading).
+    fn ready(&self) -> bool {
+        true
+    }
     async fn capabilities(&self) -> Capabilities;
     async fn generate(&self, req: &GenRequest, cancel: &CancellationToken) -> Result<GenOutput, AiError>;
     /// Exact token count, when the engine can tell.

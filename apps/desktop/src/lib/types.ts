@@ -37,7 +37,7 @@ export interface SuggestionsEvent {
 
 export type CheckState =
   | "watching" | "checking" | "offline" | "rate_limited" | "provider_error"
-  | "error" | "unsupported" | "daily_limit" | "no_key" | "loading";
+  | "error" | "unsupported" | "daily_limit" | "no_key" | "loading" | "no_model";
 
 /** Payload of the "status" event. */
 export interface StatusEvent {
@@ -72,7 +72,56 @@ export interface RewriteResult {
   summary: string;
 }
 
-export const PROVIDER_LABEL: Record<string, string> = { local: "This computer", anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
+export const PROVIDER_LABEL: Record<string, string> = { local: "On this computer", anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
 export const KNOWN_PROVIDERS = ["anthropic", "openai", "gemini"];
 
 export const providerLabel = (name: string) => PROVIDER_LABEL[name] ?? name;
+
+/** A model the app can download (src-tauri/src/ai.rs, core/src/local/catalog.rs). */
+export interface LocalModel {
+  id: string;
+  name: string;
+  bytes: number;
+  min_ram_gb: number;
+  license: string;
+  downloaded: boolean;
+}
+
+export interface DownloadProgress {
+  done: number;
+  total: number;
+  state: "" | "downloading" | "verifying" | "done" | "failed" | "cancelled";
+  error: string;
+}
+
+export interface LocalStatus {
+  ram_gb: number;
+  recommended: string;
+  selected: string;
+  models: LocalModel[];
+  ready: boolean;
+  error: string;
+  downloading: string | null;
+  progress: DownloadProgress;
+  installed: boolean;
+}
+
+export interface CallRecord {
+  at_ms: number;
+  task: string;
+  engine: string;
+  model: string;
+  prompt_version: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  ms: number;
+  outcome: string;
+}
+
+export interface DebugInfo {
+  engine: { engine: string; model: string; remote: boolean; size: string; health: string } | null;
+  recent: CallRecord[];
+  summary: [string, string, number, number, number][];
+  audit: { at_ms: number; app: string; outcome: string }[];
+  log_dir: string;
+}

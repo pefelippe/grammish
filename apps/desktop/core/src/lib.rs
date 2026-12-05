@@ -3,6 +3,8 @@
 
 pub mod ai;
 pub mod lang;
+pub mod local;
 pub mod offsets;
 pub mod prompts;
+pub mod store;
 pub mod types;

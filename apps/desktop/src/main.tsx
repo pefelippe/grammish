@@ -6,6 +6,7 @@ import { Popover } from "./overlay/Popover";
 import { Underlines } from "./overlay/Underlines";
 import { startOverlayBridge } from "./lib/overlay";
 import { startEventBridge } from "./lib/events";
+import { startLocalBridge } from "./lib/local";
 import { loadSettings } from "./lib/settings";
 import { startUpdateChecks } from "./lib/update";
 import "@fontsource/inter/400.css";
@@ -27,6 +28,7 @@ function boot(label: string): ReactNode {
     return <Popover />;
   }
   startEventBridge();
+  startLocalBridge();
   loadSettings();
   startUpdateChecks();
   return <App />;

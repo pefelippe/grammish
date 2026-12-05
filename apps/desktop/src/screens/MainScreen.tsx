@@ -1,4 +1,6 @@
 import { Why } from "../components/Why";
+import { ModelSetupScreen, needsModel } from "../components/ModelSetup";
+import { useLocal } from "../lib/local";
 import { sentenceAround } from "../lib/commands";
 import { useState } from "react";
 import mark from "../mark.svg";
@@ -18,8 +20,10 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   const pause = usePause();
   const status = useStatus();
   const result = useResult();
-  const { tone } = useSettings().settings;
+  const { tone, provider } = useSettings().settings;
+  const local = useLocal();
 
+  if (needsModel(provider, local) || status.state === "no_model") return <ModelSetupScreen onOpenSettings={onOpenSettings} />;
   if (pause.paused) return <PausedScreen pause={pause} />;
   if (isProblem(status)) return <ProblemScreen status={status} onOpenSettings={onOpenSettings} />;
 

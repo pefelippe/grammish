@@ -54,8 +54,17 @@ pub struct Gateway {
     slot: tokio::sync::Mutex<()>,
     /// The person's own words, never corrected.
     words: RwLock<Vec<String>>,
+    /// Changes the person dismissed often enough to stop suggesting them.
+    muted: RwLock<Vec<(String, String)>>,
+    /// Consecutive failures, and until when calls fail fast.
+    breaker: std::sync::Mutex<(u32, Option<Instant>)>,
+    store: RwLock<Option<Arc<crate::store::Store>>>,
     pub log: CallLog,
 }
+
+/// After this many failures in a row the engine gets a rest before the next try.
+const BREAKER_FAILURES: u32 = 3;
+const BREAKER_REST: Duration = Duration::from_secs(30);
 
 impl Gateway {
     pub fn new(engine: Option<Arc<dyn Engine>>) -> Self {
@@ -73,20 +82,52 @@ impl Gateway {
         self.cache.clear();
     }
 
+    pub fn set_muted(&self, muted: Vec<(String, String)>) {
+        *self.muted.write().unwrap() = muted;
+    }
+
+    /// Call records also go to the store, for the debug panel.
+    pub fn set_store(&self, store: Arc<crate::store::Store>) {
+        *self.store.write().unwrap() = Some(store);
+    }
+
+    /// False while the engine is starting.
+    pub fn ready(&self) -> bool {
+        self.engine.read().unwrap().as_ref().is_some_and(|e| e.ready())
+    }
+
     /// One call to the engine, in the queue, with a deadline.
     async fn call(&self, engine: &dyn Engine, req: &GenRequest, deadline: Duration, cancel: &CancellationToken) -> Result<GenOutput, AiError> {
+        if let (_, Some(until)) = *self.breaker.lock().unwrap() {
+            if Instant::now() < until {
+                return Err(AiError::Unavailable("resting after repeated errors".into()));
+            }
+        }
         let _turn = tokio::select! {
             g = self.slot.lock() => g,
             _ = cancel.cancelled() => return Err(AiError::Cancelled),
         };
-        match tokio::time::timeout(deadline, engine.generate(req, cancel)).await {
+        let result = match tokio::time::timeout(deadline, engine.generate(req, cancel)).await {
             Ok(r) => r,
             Err(_) => Err(AiError::Timeout),
+        };
+        let mut b = self.breaker.lock().unwrap();
+        match &result {
+            Ok(_) => *b = (0, None),
+            Err(AiError::Unavailable(_) | AiError::Timeout | AiError::OutOfMemory) => {
+                b.0 += 1;
+                if b.0 >= BREAKER_FAILURES {
+                    tracing::warn!(failures = b.0, "engine failing: resting");
+                    *b = (0, Some(Instant::now() + BREAKER_REST));
+                }
+            }
+            Err(_) => {}
         }
+        result
     }
 
     fn record(&self, task: &'static str, engine: &dyn Engine, version: &str, out: Option<&GenOutput>, ms: u64, outcome: &str) {
-        self.log.push(CallRecord {
+        let r = CallRecord {
             at_ms: now_ms(),
             task,
             engine: engine.id().into(),
@@ -96,7 +137,11 @@ impl Gateway {
             completion_tokens: out.map_or(0, |o| o.completion_tokens),
             ms,
             outcome: outcome.into(),
-        });
+        };
+        if let Some(store) = self.store.read().unwrap().as_ref() {
+            store.add_call(&r);
+        }
+        self.log.push(r);
     }
 
     pub fn engine(&self) -> Result<Arc<dyn Engine>, AiError> {
@@ -119,6 +164,11 @@ impl Gateway {
                 (s, format!("correct-{}", prompts::correct().version), calls, cached)
             }
         };
+        let muted = self.muted.read().unwrap().clone();
+        let mut suggestions: Vec<Suggestion> = suggestions.into_iter().filter(|s| !muted.iter().any(|(o, r)| *o == s.original && *r == s.replacement)).collect();
+        for (i, s) in suggestions.iter_mut().enumerate() {
+            s.id = i as u32;
+        }
         let elapsed_ms = started.elapsed().as_millis() as u64;
         tracing::info!(engine = engine.id(), model = engine.model(), version, calls, elapsed_ms, found = suggestions.len(), "check");
         Ok(CheckOutput { suggestions, engine: engine.id().into(), model: engine.model().into(), prompt_version: version, elapsed_ms, calls, cached })
@@ -426,6 +476,14 @@ mod tests {
         assert!(e.seen.lock().unwrap()[0].contains("Send it too ⟦1⟧ by ⟦2⟧."));
         assert_eq!(out.suggestions.len(), 1);
         assert_eq!((out.suggestions[0].original.as_str(), out.suggestions[0].replacement.as_str()), ("too", "to"));
+    }
+
+    #[tokio::test]
+    async fn muted_changes_are_not_suggested() {
+        let (g, _) = gateway(ModelSize::Small, &[r#"{"corrected":"They're late again."}"#]);
+        g.set_muted(vec![("Their".into(), "They're".into())]);
+        let out = g.check(&req("Their late again."), &CancellationToken::new()).await.unwrap();
+        assert!(out.suggestions.is_empty());
     }
 
     #[tokio::test]

@@ -33,6 +33,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The model server the app ships (pinned llama.cpp build, checksum checked).
+      - run: apps/desktop/scripts/fetch-llama.sh windows
+        shell: bash
+
       - uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
