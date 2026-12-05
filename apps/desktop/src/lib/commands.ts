@@ -9,6 +9,7 @@ export const commands = {
   setTone: (tone: Tone) => invoke<Settings>("set_tone", { tone }),
   listProviders: () => invoke<ProvidersResponse>("list_providers"),
   rewrite: (text: string, appName: string, tone: Tone) => invoke<RewriteResult>("rewrite", { text, appName, tone }),
+  listModels: (provider: string, key: string) => invoke<string[]>("list_models", { provider, key }),
   openKeyPage: (provider: string) => invoke<void>("open_key_page", { provider }),
   setPaused: (value: boolean, minutes?: number) => invoke<void>("set_paused", { value, minutes: minutes ?? null }),
 };
@@ -22,4 +23,17 @@ export function settle<T>(promise: Promise<T>): Promise<Result<T>> {
     (value) => ({ ok: true, value }),
     (error: unknown) => ({ ok: false, error: String(error) }),
   );
+}
+
+const modelLists = new Map<string, Promise<Result<string[]>>>();
+
+/** The models a key can use, asked once per provider and key. */
+export function modelsFor(provider: string, key: string): Promise<Result<string[]>> {
+  const id = `${provider}\u0000${key}`;
+  let list = modelLists.get(id);
+  if (!list) {
+    list = settle(commands.listModels(provider, key));
+    modelLists.set(id, list);
+  }
+  return list;
 }

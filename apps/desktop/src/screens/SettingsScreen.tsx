@@ -1,7 +1,7 @@
 import { Suspense, use, useState } from "react";
 import { ToneSwitch } from "../components/ToneSwitch";
 import { useT } from "../i18n";
-import { commands, type Result } from "../lib/commands";
+import { commands, modelsFor, type Result } from "../lib/commands";
 import { parseKeyPaste } from "../lib/keys";
 import { saveSettings, useSettings } from "../lib/settings";
 import { KNOWN_PROVIDERS, providerLabel, type ProvidersResponse, type Settings } from "../lib/types";
@@ -158,12 +158,42 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
       </div>
       {!draft.provider && <p className="hint">{t.usingDefault(providerLabel(list?.default_provider || "anthropic"))}</p>}
 
-      {draft.provider && (
+      {draft.provider && draft.keys[draft.provider] && (
         <label className="field">
-          <span className="eyebrow">{t.modelOptional}</span>
-          <input value={draft.model} onChange={(e) => edit({ model: e.target.value })} placeholder={t.leaveEmptyFor(modelOf(draft.provider))} spellCheck={false} className="input mono" />
+          <span className="eyebrow">{t.model}</span>
+          <Suspense fallback={<select className="input" disabled><option>{t.loadingModels}</option></select>}>
+            <ModelSelect
+              key={`${draft.provider}:${draft.keys[draft.provider]}`}
+              provider={draft.provider} apiKey={draft.keys[draft.provider]} value={draft.model}
+              fallback={modelOf(draft.provider)} onChange={(model) => edit({ model })}
+            />
+          </Suspense>
         </label>
       )}
     </section>
+  );
+}
+
+/** The models the key can use, from the provider. "" keeps the default. */
+function ModelSelect({ provider, apiKey, value, fallback, onChange }: {
+  provider: string;
+  apiKey: string;
+  value: string;
+  fallback: string;
+  onChange: (model: string) => void;
+}) {
+  const t = useT();
+  const res = use(modelsFor(provider, apiKey));
+  const models = res.ok ? res.value : [];
+  // A model saved earlier stays selectable even if the list no longer has it.
+  const options = value && !models.includes(value) ? [value, ...models] : models;
+  return (
+    <>
+      <select className="input mono" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">{t.defaultModelIs(fallback)}</option>
+        {options.map((m) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      {!res.ok && <span className="error-text">{res.error}</span>}
+    </>
   );
 }
