@@ -8,8 +8,8 @@ mod overlay;
 use checker::Paused;
 use std::sync::Arc;
 use tauri::menu::{Menu, MenuItem};
-use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 /// Pauses or resumes everything at once: the kill switch.
@@ -19,21 +19,33 @@ fn toggle_pause(app: &AppHandle) {
     paused.set(app, !now, None);
 }
 
-/// The tray icon: open the panel, pause or resume, quit (which also stops
-/// the model server).
+/// Brings the panel back from the tray.
+fn show_panel(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
+/// The tray icon: a click opens the panel; the menu also pauses or quits
+/// (which stops the model server). Closing the panel only hides it.
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Open Grammish", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause or resume (Ctrl+Alt+G)", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Grammish", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &pause, &quit])?;
-    let mut builder = TrayIconBuilder::with_id("main").tooltip("Grammish").menu(&menu).on_menu_event(|app, e| match e.id.as_ref() {
-        "show" => {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.show();
-                let _ = w.unminimize();
-                let _ = w.set_focus();
+    let mut builder = TrayIconBuilder::with_id("main")
+        .tooltip("Grammish")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show_panel(tray.app_handle());
             }
-        }
+        })
+        .on_menu_event(|app, e| match e.id.as_ref() {
+        "show" => show_panel(app),
         "pause" => toggle_pause(app),
         "quit" => app.exit(0),
         _ => {}
@@ -97,6 +109,15 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(paused.clone())
+        // Closing the panel hides it: Grammish keeps checking from the tray.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion])
         .setup(move |app| {
             let ai = Arc::new(ai::Ai::new(app.handle()));
