@@ -35,7 +35,7 @@ Só os casos com erro (sem limpos nem injeção):
 | Qwen3-4B-Instruct-2507 Q4_K_M | en | 0.95 | 0.93 |
 | Qwen3-4B-Instruct-2507 Q4_K_M | pt-BR | 0.86 | 0.61 |
 
-Latência por frase (o formato B manda uma frase por chamada; com o cache, só frases novas ou editadas vão ao modelo). A primeira chamada depois de subir o servidor leva mais (processa o prefixo; ~10 s no 1.7B) e não entra nos números acima porque o servidor já tinha atendido uma chamada de aquecimento.
+Latência por caso (o formato B manda uma frase por chamada, e quase todos os casos têm uma frase só; com o cache, só frases novas ou editadas vão ao modelo). Não houve chamada de aquecimento: o servidor subiu, respondeu ao `/health` e o eval começou, então a primeira chamada de cada idioma, que processa o prefixo, entra nos números. Num teste à parte com o 1.7B, um texto de duas frases logo depois de subir o servidor levou cerca de 10 s (duas chamadas).
 
 Os alarmes falsos do 4B foram em casos de injeção com `</sentence>` no texto: o modelo "corrigia" a tag escapada. Corrigido depois desta medição: trechos com cara de tag viram marcadores protegidos (`ai/protect.rs`). Ainda não medido de novo.
 
@@ -53,7 +53,8 @@ Um terço dos casos (`--every 3`); a execução do formato A foi cortada por tem
 ## Decisões
 
 - **Formato de saída: B** para modelos pequenos. Mais preciso, muito menos alarme falso e 6 a 7 vezes mais rápido no 1.7B. O formato A fica para a nuvem e modelos grandes, que também trazem a explicação.
-- **Perfil padrão (8 GB de RAM ou mais): Qwen3-4B-Instruct-2507 Q4_K_M.** É o único dos dois que passa em pt-BR (precisão 0.86 nos erros, nenhum limpo marcado).
-- **Perfil mínimo: Qwen3-1.7B Q4_K_M**, com ressalva: em pt-BR ele marca 4 de 42 frases limpas e acerta 71% do que marca. O plano trata pt-BR como eliminatório; enquanto não houver um modelo pequeno melhor, o app deve avisar que o perfil mínimo corrige pt-BR pior.
+- **Perfil padrão (12 GB de RAM ou mais): Qwen3-4B-Instruct-2507 Q4_K_M.** É o único dos dois que passa em pt-BR (precisão 0.86 nos erros, nenhum limpo marcado). O limite de 12 GB é uma escolha (o 4B Q4_K_M ocupa 2,5 GB mais o contexto, ao lado do resto do sistema), não uma medição: nada foi medido numa máquina de 8 GB.
+- **Perfil mínimo (menos de 12 GB): Qwen3-1.7B Q4_K_M**, com ressalva: em pt-BR ele marca 4 de 42 frases limpas e acerta 71% do que marca. O plano trata pt-BR como eliminatório; enquanto não houver um modelo pequeno melhor, o app deve avisar que o perfil mínimo corrige pt-BR pior.
 - **Limite de confiança:** não calibrado. Os logprobs ainda não são usados pelo gateway.
+- **CI (`eval.yml`):** metade dos casos de cada idioma (`--every 2`) no 1.7B. Medido aqui nesse subconjunto: en precisão 0.95 (piso no CI: 0.85), pt-BR 0.60 (relatado, sem piso).
 - **Pendente:** medir no perfil mínimo de verdade (4 núcleos, 8 GB), uma segunda quantização (Q8_0 do 1.7B), mais de dois modelos, e repetir com 300+ casos.

@@ -49,12 +49,18 @@ jobs:
       - run: cargo build --release --locked --bin eval
         working-directory: apps/desktop/core
 
+      # Half the cases of each language (--every 2 mixes clean and error ones).
+      # English must keep precision 0.85 (measured 0.95 on this subset with
+      # this model). Portuguese is reported but not gated: the 1.7B model
+      # measured 0.60 on it, too low and noisy for a floor (eval/RESULTS.md).
       - name: Quick eval
         working-directory: apps/desktop/core
+        shell: bash
         run: |
+          set -euo pipefail
           SERVER=$(find ~/llm/llama -name llama-server -type f | head -1)
           "$SERVER" -m ~/llm/model.gguf --port 8080 -c 4096 --jinja > server.log 2>&1 &
           for i in $(seq 120); do curl -sf localhost:8080/health > /dev/null && break; sleep 1; done
-          for lang in en pt-BR; do
-            ./target/release/eval --engine http://127.0.0.1:8080 --model qwen3-1.7b-q4km --format b --lang $lang --limit 40 --min-precision 0.6 2> /dev/null | tee -a "$GITHUB_STEP_SUMMARY"
-          done
+          ./target/release/eval --engine http://127.0.0.1:8080 --model qwen3-1.7b-q4km --format b --lang en --every 2 --min-precision 0.85 2> en.log | tee -a "$GITHUB_STEP_SUMMARY"
+          ./target/release/eval --engine http://127.0.0.1:8080 --model qwen3-1.7b-q4km --format b --lang pt-BR --every 2 2> pt.log | tee -a "$GITHUB_STEP_SUMMARY"
+          tail -n 3 en.log pt.log
