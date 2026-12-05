@@ -9,6 +9,7 @@ export const commands = {
   setTone: (tone: Tone) => invoke<Settings>("set_tone", { tone }),
   listProviders: () => invoke<ProvidersResponse>("list_providers"),
   rewrite: (text: string, appName: string, tone: Tone) => invoke<RewriteResult>("rewrite", { text, appName, tone }),
+  openKeyPage: (provider: string) => invoke<void>("open_key_page", { provider }),
   setPaused: (value: boolean, minutes?: number) => invoke<void>("set_paused", { value, minutes: minutes ?? null }),
 };
 
