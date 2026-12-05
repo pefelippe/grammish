@@ -161,6 +161,11 @@ impl UiaMonitor {
         if selected != mark.original {
             return Err("Couldn’t select the words in this app. Use Copy instead.".into());
         }
+        // SendInput types wherever the focus is: it must still be this field.
+        let focused = self.uia.GetFocusedElement().map_err(|e| e.to_string())?;
+        if !self.uia.CompareElements(&focused, &el).map_err(|e| e.to_string())?.as_bool() {
+            return Err("The focus moved to another field, so nothing was typed.".into());
+        }
         type_over_selection(replacement)
     }
 }

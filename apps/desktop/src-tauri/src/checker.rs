@@ -210,7 +210,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                             }
                             SessionStats { checks: s.checks, suggestions: s.suggestions, apps: s.apps.len() as u32 }
                         };
-                        overlay.send(overlay::Msg::Show { text: snap.text.clone(), suggestions: suggestions.clone() });
+                        overlay.send(overlay::Msg::Show { app: snap.app.clone(), text: snap.text.clone(), suggestions: suggestions.clone() });
                         let _ = app.emit("suggestions", SuggestionsEvent {
                             app: snap.app.clone(), text: snap.text.clone(),
                             suggestions, elapsed_ms, provider, model, session: stats,

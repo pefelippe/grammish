@@ -28,7 +28,7 @@ const CLOSE_AFTER: Duration = Duration::from_millis(400);
 
 pub enum Msg {
     /// A finished check: underline these suggestions while the field holds `text`.
-    Show { text: String, suggestions: Vec<Suggestion> },
+    Show { app: String, text: String, suggestions: Vec<Suggestion> },
     Clear,
     Apply(u32),
     Dismiss(u32),
@@ -104,6 +104,7 @@ struct ApplyResult {
 }
 
 struct Shown {
+    app: String,
     text: String,
     items: Vec<Suggestion>,
 }
@@ -151,8 +152,8 @@ impl Overlay {
 
     fn handle(&mut self, msg: Msg, mon: &dyn TextMonitor) {
         match msg {
-            Msg::Show { text, suggestions } => {
-                self.shown = (!suggestions.is_empty()).then_some(Shown { text, items: suggestions });
+            Msg::Show { app, text, suggestions } => {
+                self.shown = (!suggestions.is_empty()).then_some(Shown { app, text, items: suggestions });
                 self.relayout_now();
             }
             Msg::Clear => {
@@ -169,6 +170,14 @@ impl Overlay {
                 let mark = Mark { id, start: s.start, original: s.original.clone() };
                 let result = mon.apply(&shown.text, &mark, &s.replacement);
                 let error = result.err().unwrap_or_default();
+                // Every fix typed into another app is recorded, without the text.
+                if let Some(ai) = self.app.try_state::<std::sync::Arc<crate::ai::Ai>>() {
+                    if let Some(store) = ai.store.as_ref() {
+                        let outcome = if error.is_empty() { format!("applied {}", s.kind.as_str()) } else { format!("refused: {error}") };
+                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+                        store.audit(now, &shown.app, &s.original, &s.replacement, &outcome);
+                    }
+                }
                 let _ = self.app.emit_to(POPOVER, "popover:result", ApplyResult { id, error: error.clone() });
                 if error.is_empty() {
                     // The text changed under every other mark too: wait for the next check.
