@@ -3,7 +3,7 @@ import { Centered } from "../components/Centered";
 import { IconAlert, IconClock, IconGear, IconKey, IconPause, IconWifiOff } from "../components/icons";
 import { useT, type Strings } from "../i18n";
 import { commands } from "../lib/commands";
-import { parseKeyPaste } from "../lib/keys";
+import { parseKeyPaste, plainKeyFor } from "../lib/keys";
 import { saveSettings, useSettings } from "../lib/settings";
 import { KNOWN_PROVIDERS, providerLabel } from "../lib/types";
 import type { PauseEvent, StatusEvent } from "../lib/types";
@@ -64,9 +64,10 @@ function NoKeyScreen({ openSettings }: { openSettings: () => void }) {
 
   async function connect(text: string) {
     // A key we can't place goes to the provider already chosen, if there is one.
-    const hit = parseKeyPaste(text) ?? (settings.provider && text.trim() ? { provider: settings.provider, key: text.trim() } : null);
+    const hit = parseKeyPaste(text) ?? plainKeyFor(settings.provider, text);
     if (!hit) {
-      setNote({ text: t.unknownKey, ok: false });
+      setTyped("");
+      setNote({ text: t.notAKey, ok: false });
       return;
     }
     try {
@@ -96,7 +97,7 @@ function NoKeyScreen({ openSettings }: { openSettings: () => void }) {
             onChange={(e) => { setTyped(e.target.value); setNote(null); }}
             onPaste={(e) => {
               const text = e.clipboardData.getData("text");
-              if (!parseKeyPaste(text)) return; // let it land in the field; Connect decides
+              // A key connects at once; anything else never lands in the field.
               e.preventDefault();
               void connect(text);
             }}

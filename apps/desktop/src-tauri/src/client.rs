@@ -72,6 +72,8 @@ pub struct Client {
     dir: Option<PathBuf>,
     settings: Arc<Mutex<Settings>>,
     ai: Arc<crate::ai::Ai>,
+    /// Wakes the checker to check the current text again (new key, new model).
+    recheck: Arc<tokio::sync::Notify>,
 }
 
 impl Client {
@@ -80,7 +82,7 @@ impl Client {
         let read = |name: &str| dir.as_ref().and_then(|d| std::fs::read_to_string(d.join(name)).ok());
         let settings = read("settings.json").and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default().migrate();
         ai.apply(&settings);
-        Self { dir, settings: Arc::new(Mutex::new(settings)), ai }
+        Self { dir, settings: Arc::new(Mutex::new(settings)), ai, recheck: Arc::new(tokio::sync::Notify::new()) }
     }
 
     pub fn settings(&self) -> Settings {
@@ -89,6 +91,10 @@ impl Client {
 
     pub fn gateway(&self) -> Arc<Gateway> {
         self.ai.gateway.clone()
+    }
+
+    pub fn recheck(&self) -> Arc<tokio::sync::Notify> {
+        self.recheck.clone()
     }
 
     pub fn ai(&self) -> &crate::ai::Ai {
@@ -113,6 +119,9 @@ impl Client {
         *self.settings.lock().unwrap() = s.clone();
         self.ai.apply(&s);
         let _ = app.emit("settings", &s);
+        // A problem screen (no key, offline) may be fixed now: check again.
+        let _ = app.emit("status", serde_json::json!({ "state": "watching", "message": "" }));
+        self.recheck.notify_one();
         panel_on_top(app, &s);
         Ok(s)
     }

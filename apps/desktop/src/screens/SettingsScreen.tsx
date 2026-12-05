@@ -7,7 +7,7 @@ import { ModelDownload } from "../components/ModelSetup";
 import { gb, useLocal } from "../lib/local";
 import { useT } from "../i18n";
 import { commands, modelsFor, type Result } from "../lib/commands";
-import { parseKeyPaste } from "../lib/keys";
+import { parseKeyPaste, plainKeyFor } from "../lib/keys";
 import { saveSettings, useSettings } from "../lib/settings";
 import { KNOWN_PROVIDERS, providerLabel, type ProvidersResponse, type Settings } from "../lib/types";
 
@@ -131,13 +131,15 @@ function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: 
   function settle() {
     const key = typed.trim();
     if (!key || take(key)) return;
-    if (!draft.provider) {
-      setNote({ text: t.unknownKey, ok: false });
+    const plain = plainKeyFor(draft.provider, key);
+    if (!plain) {
+      setTyped("");
+      setNote({ text: draft.provider && draft.provider !== "local" ? t.notAKey : t.unknownKey, ok: false });
       return;
     }
     setTyped("");
-    setNote({ text: t.savedFor(providerLabel(draft.provider)), ok: true });
-    edit({ keys: { ...draft.keys, [draft.provider]: key } });
+    setNote({ text: t.savedFor(providerLabel(plain.provider)), ok: true });
+    edit({ keys: { ...draft.keys, [plain.provider]: plain.key } });
   }
 
   function pick(name: string) {

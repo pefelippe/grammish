@@ -162,12 +162,22 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
     let mut pending: Option<FieldSnapshot> = None;
     let mut in_flight: Option<tauri::async_runtime::JoinHandle<()>> = None;
     let mut last_checked: Option<FieldSnapshot> = None;
+    let mut latest: Option<FieldSnapshot> = None;
+    let recheck = client.recheck();
 
     emit_status(&app, "watching", String::new());
     loop {
         tokio::select! {
+            // Settings changed: the same text deserves another check.
+            _ = recheck.notified() => {
+                last_checked = None;
+                if pending.is_none() {
+                    pending = latest.clone();
+                }
+            },
             snap = rx.recv() => match snap {
                 Some(s) => {
+                    latest = Some(s.clone());
                     pending = Some(s);
                     // The user is still typing: an older check is now stale.
                     if let Some(h) = in_flight.take() { h.abort(); }

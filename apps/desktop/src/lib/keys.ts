@@ -27,3 +27,14 @@ export function parseKeyPaste(text: string): FoundKey | null {
   const provider = bare.startsWith("sk-ant-") ? "anthropic" : bare.startsWith("AIza") ? "gemini" : bare.startsWith("sk-") ? "openai" : "";
   return provider ? { provider, key: bare } : null;
 }
+
+/**
+ * A key for `provider` when the text can't be placed by its prefix: one
+ * token, no spaces, long enough to be a key. Anything else (a sentence
+ * pasted by mistake) is not a key.
+ */
+export function plainKeyFor(provider: string, text: string): FoundKey | null {
+  const key = text.trim();
+  if (!provider || provider === "local" || !/^[A-Za-z0-9_\-.]{20,}$/.test(key)) return null;
+  return { provider, key };
+}
