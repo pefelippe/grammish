@@ -59,6 +59,7 @@ export interface Settings {
   model: string; // "" = the provider's default
   keys: Record<string, string>; // the person's own API key, by provider
   ui_language: "" | Lang; // "" = follow the computer
+  overlay: boolean; // suggestions over the text
 }
 
 export interface ProvidersResponse {

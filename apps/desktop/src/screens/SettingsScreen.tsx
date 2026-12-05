@@ -40,6 +40,14 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
 
         <hr className="divider" />
 
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.overlayLabel}</span>
+            <span className="hint block">{t.overlayHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.overlay} onChange={(e) => edit({ overlay: e.target.checked })} />
+        </label>
+
         <fieldset>
           <legend className="eyebrow">{t.tone}</legend>
           <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />

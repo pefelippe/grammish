@@ -1,0 +1,39 @@
+# Compiles the desktop app on Windows and runs its Rust tests, for branches
+# that touch it. The release workflow builds installers; this only checks.
+name: Check desktop
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["apps/desktop/**", ".github/workflows/check-desktop.yml"]
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - run: pnpm install --frozen-lockfile
+
+      # tauri::generate_context! embeds the built UI, so build it first.
+      - run: pnpm --dir apps/desktop build
+
+      - run: cargo check --locked
+        working-directory: apps/desktop/src-tauri
+
+      - run: cargo test --locked --lib
+        working-directory: apps/desktop/src-tauri

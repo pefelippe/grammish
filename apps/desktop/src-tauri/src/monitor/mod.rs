@@ -19,11 +19,96 @@ pub struct FieldSnapshot {
     pub text: String,
 }
 
+/// A rectangle on screen, in physical pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub fn contains(&self, x: i32, y: i32, slack: i32) -> bool {
+        x >= self.x - slack && x < self.x + self.w + slack && y >= self.y - slack && y < self.y + self.h + slack
+    }
+
+    /// The part of `self` inside `other`, or None when they don't overlap.
+    pub fn clip(&self, other: &Rect) -> Option<Rect> {
+        let (x0, y0) = (self.x.max(other.x), self.y.max(other.y));
+        let (x1, y1) = ((self.x + self.w).min(other.x + other.w), (self.y + self.h).min(other.y + other.h));
+        (x1 > x0 && y1 > y0).then_some(Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 })
+    }
+}
+
+/// A suggestion to place on screen: which words, and where they start in
+/// the checked text (UTF-16 units, as the API counts).
+#[derive(Clone, Debug)]
+pub struct Mark {
+    pub id: u32,
+    pub start: u32,
+    pub original: String,
+}
+
+/// Where the field and each mark's words are on screen right now.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Layout {
+    pub field: Rect,
+    pub marks: Vec<(u32, Vec<Rect>)>,
+}
+
 pub trait TextMonitor {
     /// Reads the focused, editable, non-password text field of another app.
     /// Returns None when there is nothing to check (no field, password field,
     /// read-only content, or our own window).
     fn snapshot(&self) -> Option<FieldSnapshot>;
+
+    /// Finds the marks on screen, if the focused field still holds `text`.
+    fn locate(&self, _text: &str, _marks: &[Mark]) -> Option<Layout> {
+        None
+    }
+
+    /// Replaces the mark's words with `replacement` in the focused field,
+    /// only if the field still holds `text` and the words are where expected.
+    fn apply(&self, _text: &str, _mark: &Mark, _replacement: &str) -> Result<(), String> {
+        Err("Not supported on this system.".into())
+    }
+
+    /// The mouse position, in physical pixels.
+    fn cursor(&self) -> Option<(i32, i32)> {
+        None
+    }
+}
+
+/// How many times `needle` occurs in `text` before the UTF-16 offset
+/// `start`: which match of a text search is the mark's.
+pub fn occurrence_before(text: &str, needle: &str, start: u32) -> usize {
+    if needle.is_empty() {
+        return 0;
+    }
+    text.match_indices(needle).filter(|(i, _)| (text[..*i].encode_utf16().count() as u32) < start).count()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{occurrence_before, Rect};
+
+    #[test]
+    fn counts_earlier_matches() {
+        let text = "the cat and the dog and the bird";
+        // the third "the" starts at 24
+        assert_eq!(occurrence_before(text, "the", 24), 2);
+        assert_eq!(occurrence_before(text, "the", 0), 0);
+        // UTF-16 offsets: "é" is one unit, two bytes
+        assert_eq!(occurrence_before("café the the", "the", 9), 1);
+    }
+
+    #[test]
+    fn clips_rects() {
+        let field = Rect { x: 0, y: 0, w: 100, h: 50 };
+        assert_eq!(Rect { x: 90, y: 40, w: 20, h: 20 }.clip(&field), Some(Rect { x: 90, y: 40, w: 10, h: 10 }));
+        assert_eq!(Rect { x: 200, y: 0, w: 5, h: 5 }.clip(&field), None);
+    }
 }
 
 /// Builds the monitor for the current OS.

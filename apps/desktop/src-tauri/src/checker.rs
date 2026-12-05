@@ -3,6 +3,7 @@
 
 use crate::client::{ApiError, Client};
 use crate::monitor::{self, FieldSnapshot};
+use crate::overlay::{self, Overlay, OverlayTx};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
@@ -11,6 +12,8 @@ use tauri::{AppHandle, Emitter};
 use tokio::sync::mpsc;
 
 const POLL_EVERY: Duration = Duration::from_millis(400);
+/// The overlay follows the field and the mouse more often than the text is read.
+const TICK: Duration = Duration::from_millis(80);
 const DEBOUNCE: Duration = Duration::from_millis(900);
 const MIN_WORDS: usize = 3;
 
@@ -126,11 +129,16 @@ struct StatusEvent {
     message: String,
 }
 
-pub fn start(app: AppHandle, paused: Paused, client: Client) {
+/// Starts the monitor thread and the checker. Returns the overlay's sender,
+/// for the apply and dismiss commands.
+pub fn start(app: AppHandle, paused: Paused, client: Client) -> OverlayTx {
     let (tx, rx) = mpsc::unbounded_channel::<FieldSnapshot>();
+    let (overlay_tx, overlay_rx) = std::sync::mpsc::channel::<overlay::Msg>();
+    let overlay_tx = OverlayTx(overlay_tx);
 
-    // UIA objects are thread-bound, so the monitor lives on its own thread.
+    // UIA objects are thread-bound, so the monitor and the overlay live on their own thread.
     let mon_app = app.clone();
+    let mon_client = client.clone();
     std::thread::spawn(move || {
         let mon = match monitor::create() {
             Ok(m) => m,
@@ -139,12 +147,18 @@ pub fn start(app: AppHandle, paused: Paused, client: Client) {
                 return;
             }
         };
+        let mut overlay = Overlay::new(mon_app.clone(), overlay_rx);
         let mut last: Option<FieldSnapshot> = None;
+        let mut since_read = Duration::ZERO;
         loop {
-            std::thread::sleep(POLL_EVERY);
-            if paused.check(&mon_app) {
+            std::thread::sleep(TICK);
+            let is_paused = paused.check(&mon_app);
+            overlay.tick(mon.as_ref(), !is_paused && mon_client.settings().overlay);
+            since_read += TICK;
+            if since_read < POLL_EVERY || is_paused {
                 continue;
             }
+            since_read = Duration::ZERO;
             if let Some(snap) = mon.snapshot() {
                 if last.as_ref() != Some(&snap) {
                     last = Some(snap.clone());
@@ -156,10 +170,11 @@ pub fn start(app: AppHandle, paused: Paused, client: Client) {
         }
     });
 
-    tauri::async_runtime::spawn(run_checker(app, rx, client));
+    tauri::async_runtime::spawn(run_checker(app, rx, client, overlay_tx.clone()));
+    overlay_tx
 }
 
-async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>, client: Client) {
+async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapshot>, client: Client, overlay: OverlayTx) {
     let session = Arc::new(Mutex::new(Session::default()));
     let mut pending: Option<FieldSnapshot> = None;
     let mut in_flight: Option<tauri::async_runtime::JoinHandle<()>> = None;
@@ -187,11 +202,14 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                     continue;
                 };
                 last_checked = Some(snap.clone());
-                let (app, client, session) = (app.clone(), client.clone(), session.clone());
+                let (app, client, session, overlay) = (app.clone(), client.clone(), session.clone(), overlay.clone());
                 in_flight = Some(tauri::async_runtime::spawn(async move {
                     emit_status(&app, "checking", snap.app.clone());
                     let resp: Result<CheckResponse, ApiError> =
                         client.post("/v1/check", serde_json::json!({ "text": snap.text, "app": snap.app, "language": language })).await;
+                    if resp.is_err() {
+                        overlay.send(overlay::Msg::Clear);
+                    }
                     match resp {
                         Ok(resp) => {
                             let stats = {
@@ -201,6 +219,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                                 if !snap.app.is_empty() { s.apps.insert(snap.app.clone()); }
                                 SessionStats { checks: s.checks, suggestions: s.suggestions, apps: s.apps.len() as u32 }
                             };
+                            overlay.send(overlay::Msg::Show { text: snap.text.clone(), suggestions: resp.suggestions.clone() });
                             let _ = app.emit("suggestions", SuggestionsEvent {
                                 app: snap.app, text: snap.text,
                                 suggestions: resp.suggestions, elapsed_ms: resp.elapsed_ms,

@@ -1,6 +1,10 @@
-import { StrictMode } from "react";
+import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { Popover } from "./overlay/Popover";
+import { Underlines } from "./overlay/Underlines";
+import { startOverlayBridge } from "./lib/overlay";
 import { startEventBridge } from "./lib/events";
 import { loadSettings } from "./lib/settings";
 import { startUpdateChecks } from "./lib/update";
@@ -11,14 +15,21 @@ import "@fontsource/fraunces/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import "./styles.css";
 
-// Outside React: listen to the checker's events and load the settings before
-// the first render, so the panel only reads stores.
-startEventBridge();
-loadSettings();
-startUpdateChecks();
+// One bundle, three windows: the panel, and the two laid over other apps
+// (src-tauri/src/overlay.rs). Each starts only what it needs, outside React,
+// before the first render, so components only read stores.
+function boot(label: string): ReactNode {
+  if (label === "overlay" || label === "popover") {
+    document.documentElement.classList.add("see-through");
+    startOverlayBridge(label);
+    if (label === "overlay") return <Underlines />;
+    loadSettings(); // the popover speaks the app's language
+    return <Popover />;
+  }
+  startEventBridge();
+  loadSettings();
+  startUpdateChecks();
+  return <App />;
+}
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+createRoot(document.getElementById("root")!).render(<StrictMode>{boot(getCurrentWebviewWindow().label)}</StrictMode>);

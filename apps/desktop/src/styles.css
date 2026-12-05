@@ -174,3 +174,30 @@ ins { text-decoration: none; font-weight: 600; }
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px 8px 20px; background: var(--primary-tint); color: var(--primary-hover); font-size: 13px; font-weight: 500; }
 .block { display: block; }
 .btn-secondary.small { min-height: 36px; font-size: 13px; padding: 0 16px; }
+
+/* settings switch */
+.switch-row { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.switch { appearance: none; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 999px; background: #c9c5bc; position: relative; cursor: pointer; transition: background 150ms; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(22, 24, 29, 0.2); transition: transform 150ms; }
+.switch:checked { background: var(--primary); }
+.switch:checked::after { transform: translateX(16px); }
+
+/* windows over other apps: transparent, only the marks and the card show */
+html.see-through, html.see-through body, html.see-through #root { background: transparent; overflow: hidden; }
+.underlines { position: fixed; inset: 0; pointer-events: none; }
+.squiggle {
+  position: absolute; height: 4px;
+  background-repeat: repeat-x; background-size: 8px 4px;
+  background-image: var(--wave);
+}
+.squiggle.spelling { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%23c42a5e' stroke-width='1.4'/%3E%3C/svg%3E"); }
+.squiggle.grammar { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%23c2510a' stroke-width='1.4'/%3E%3C/svg%3E"); }
+.squiggle.clarity { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%231d5fd6' stroke-width='1.4'/%3E%3C/svg%3E"); }
+.squiggle.tone { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%236741d9' stroke-width='1.4'/%3E%3C/svg%3E"); }
+.popover {
+  position: fixed; left: 6px; right: 6px; bottom: 6px; max-height: calc(100vh - 12px); overflow: auto;
+  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 18px 40px -18px rgba(22, 24, 29, 0.35);
+}
+.popover .row { margin-top: 4px; }

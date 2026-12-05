@@ -2,6 +2,7 @@ mod checker;
 mod client;
 mod models;
 mod monitor;
+mod overlay;
 
 use checker::Paused;
 use tauri::Manager;
@@ -47,11 +48,16 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(paused.clone())
-        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, models::list_models])
+        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion])
         .setup(move |app| {
             let client = client::Client::load(app.handle());
             app.manage(client.clone());
-            checker::start(app.handle().clone(), paused, client);
+            client::panel_on_top(app.handle(), &client.settings());
+            if let Err(e) = overlay::create_windows(app.handle()) {
+                eprintln!("overlay windows: {e}");
+            }
+            let overlay = checker::start(app.handle().clone(), paused, client);
+            app.manage(overlay);
             Ok(())
         })
         .run(tauri::generate_context!())

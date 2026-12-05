@@ -48,6 +48,9 @@ pub struct Settings {
     own_key: String,
     /// Interface language: "" = follow the computer, "en" or "pt-BR".
     pub ui_language: String,
+    /// Show suggestions over the text (underlines and a popover). When off,
+    /// they show only in the panel, which then stays on top.
+    pub overlay: bool,
 }
 
 impl Settings {
@@ -68,7 +71,14 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true }
+    }
+}
+
+/// The panel stays on top only when it is where suggestions show.
+pub fn panel_on_top(app: &AppHandle, s: &Settings) {
+    if let Some(panel) = app.get_webview_window("main") {
+        let _ = panel.set_always_on_top(!s.overlay);
     }
 }
 
@@ -139,6 +149,7 @@ impl Client {
         self.write("settings.json", &serde_json::to_string_pretty(&s).unwrap())?;
         *self.settings.lock().unwrap() = s.clone();
         let _ = app.emit("settings", &s);
+        panel_on_top(app, &s);
         Ok(s)
     }
 

@@ -1,0 +1,34 @@
+import { useState } from "react";
+import { useT } from "../i18n";
+import { acceptSuggestion, dismissSuggestion, usePopover } from "../lib/overlay";
+
+/** The card over the words: the fix, why, and Accept / Copy / Dismiss. */
+export function Popover() {
+  const t = useT();
+  const { view, seq, error, applying } = usePopover();
+  const [copied, setCopied] = useState(0);
+  if (!view) return null;
+
+  async function copy() {
+    await navigator.clipboard.writeText(view!.replacement);
+    setCopied(seq);
+  }
+
+  return (
+    <div className="popover" role="dialog" aria-label={t.kinds[view.kind]}>
+      <span className={`kind ${view.kind}`}>{t.kinds[view.kind]}</span>
+      <div className="diff">
+        <del>{view.original}</del> → <ins>{view.replacement || t.removeIt}</ins>
+      </div>
+      {view.explanation && <p className="why">{view.explanation}</p>}
+      {error && <p className="error-text">{error}</p>}
+      <div className="row">
+        <button className="btn small" onClick={() => acceptSuggestion(view.id)} disabled={applying}>
+          {applying ? t.applying : t.accept}
+        </button>
+        <button className="btn-ghost small" onClick={() => void copy()}>{copied === seq ? t.copied : t.copy}</button>
+        <button className="btn-ghost small push" onClick={() => dismissSuggestion(view.id)}>{t.dismiss}</button>
+      </div>
+    </div>
+  );
+}
