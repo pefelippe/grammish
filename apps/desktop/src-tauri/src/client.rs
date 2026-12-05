@@ -11,11 +11,19 @@ use tauri::{AppHandle, Emitter, Manager};
 
 /// API base URL: baked in at build time (GRAMMISH_API_URL), overridable at
 /// run time with the same variable, localhost by default for development.
+/// An empty value counts as unset: CI defines the variable empty when the
+/// repository has none, which would otherwise make every URL relative.
 pub fn api_url() -> String {
-    std::env::var("GRAMMISH_API_URL")
-        .ok()
-        .or_else(|| option_env!("GRAMMISH_API_URL").map(String::from))
+    pick_api_url(std::env::var("GRAMMISH_API_URL").ok(), option_env!("GRAMMISH_API_URL"))
+}
+
+fn pick_api_url(runtime: Option<String>, baked: Option<&str>) -> String {
+    let set = |v: &str| !v.trim().is_empty();
+    runtime
+        .filter(|v| set(v))
+        .or_else(|| baked.filter(|v| set(v)).map(String::from))
         .unwrap_or_else(|| "http://localhost:8787".into())
+        .trim()
         .trim_end_matches('/')
         .to_string()
 }
@@ -60,7 +68,7 @@ pub enum ApiError {
 impl ApiError {
     pub fn message(&self) -> String {
         match self {
-            ApiError::Offline(_) => "Cannot reach Grammish. Check your connection.".into(),
+            ApiError::Offline(_) => format!("Cannot reach Grammish at {}. Check your connection.", api_url()),
             ApiError::RateLimited => "Too many requests. Try again in a few seconds.".into(),
             ApiError::DailyLimit(m) | ApiError::Provider(m) | ApiError::Other(m) => m.clone(),
         }
@@ -239,4 +247,17 @@ pub struct Rewrite {
 #[tauri::command]
 pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: String, tone: String) -> Result<Rewrite, String> {
     client.post("/v1/rewrite", serde_json::json!({ "text": text, "app": app_name, "tone": tone })).await.map_err(|e| e.message())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::pick_api_url;
+
+    #[test]
+    fn empty_values_count_as_unset() {
+        assert_eq!(pick_api_url(None, Some("")), "http://localhost:8787");
+        assert_eq!(pick_api_url(Some(" ".into()), None), "http://localhost:8787");
+        assert_eq!(pick_api_url(None, Some("https://api.example.com/")), "https://api.example.com");
+        assert_eq!(pick_api_url(Some("http://localhost:9000".into()), Some("https://api.example.com")), "http://localhost:9000");
+    }
 }
