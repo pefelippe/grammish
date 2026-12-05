@@ -20,33 +20,34 @@ const REWRITES: Record<Tone, { text: string; note: string }> = {
   },
 };
 
+const label = "text-xs font-semibold uppercase tracking-[0.08em]";
+
 export function ToneDemo() {
   const [tone, setTone] = useState<Tone>("formal");
   const r = REWRITES[tone];
 
   return (
-    <div className="min-w-0 flex-1 basis-[480px] rounded-[22px] border border-line bg-white p-7 shadow-[0_30px_60px_-34px_rgba(103,65,217,0.35)]">
-      <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">You wrote</div>
-      <p className="mt-2 text-base leading-relaxed text-ink-soft">{ORIGINAL}</p>
+    <div className="min-w-0 flex-1 basis-[480px] rounded-3xl border border-line bg-white p-7 md:p-10">
+      <p className={`${label} text-muted`}>You wrote</p>
+      <p className="mt-2.5 text-ink-soft">{ORIGINAL}</p>
 
-      <div className="mt-6 grid grid-cols-3 gap-1 rounded-xl bg-[#efede8] p-1" role="radiogroup" aria-label="Tone">
+      <div className="mt-7 grid grid-cols-3 gap-1 rounded-full bg-[#F3F1EC] p-1" role="radiogroup" aria-label="Tone">
         {TONES.map((t) => (
           <button
             key={t.id} role="radio" aria-checked={tone === t.id} onClick={() => setTone(t.id)}
-            className={`min-h-10 rounded-[9px] text-sm font-medium transition ${tone === t.id ? "bg-white text-ink shadow-[0_1px_2px_rgba(22,24,29,0.12)]" : "text-ink-soft hover:text-ink"}`}
+            className={`min-h-11 rounded-full text-sm font-medium transition ${
+              tone === t.id ? "bg-white text-ink shadow-[0_1px_3px_rgba(22,24,29,0.12)]" : "text-ink-soft hover:text-ink"
+            }`}
           >
             {t.label}
           </button>
         ))}
       </div>
 
-      <div key={tone} className="tone-swap mt-5 rounded-[14px] bg-[#F6F3FE] p-5" aria-live="polite">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-tone">
-          <span className="size-[7px] rounded-full bg-tone" />
-          Rewrite · {TONES.find((t) => t.id === tone)?.label}
-        </span>
-        <p className="mt-2.5 text-lg leading-relaxed">{r.text}</p>
-        <p className="mt-2.5 text-sm leading-normal text-ink-soft">{r.note}</p>
+      <div key={tone} className="tone-swap" aria-live="polite">
+        <p className={`${label} mt-7 text-tone`}>Rewrite · {TONES.find((t) => t.id === tone)?.label}</p>
+        <p className="mt-2.5 font-display text-[23px] leading-[1.45]">{r.text}</p>
+        <p className="mt-3 text-[15px] text-muted">{r.note}</p>
       </div>
     </div>
   );

@@ -7,10 +7,10 @@ export const COLORS = {
 
 export type Kind = keyof typeof COLORS;
 
-export function KindLabel({ kind }: { kind: Kind }) {
+/** Small uppercase label in the kind's color. */
+export function KindLabel({ kind, className = "text-[13px]" }: { kind: Kind; className?: string }) {
   return (
-    <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: COLORS[kind] }}>
-      <span className="size-[7px] rounded-full" style={{ background: COLORS[kind] }} />
+    <span className={`font-semibold uppercase tracking-[0.08em] ${className}`} style={{ color: COLORS[kind] }}>
       {kind}
     </span>
   );

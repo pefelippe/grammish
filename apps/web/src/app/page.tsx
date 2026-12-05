@@ -1,6 +1,5 @@
 import { SiteHeader } from "@/components/landing/SiteHeader";
 import { AppsStrip } from "@/components/landing/sections/AppsStrip";
-import { ChooseAi } from "@/components/landing/sections/ChooseAi";
 import { Faq } from "@/components/landing/sections/Faq";
 import { FinalCta } from "@/components/landing/sections/FinalCta";
 import { Footer } from "@/components/landing/sections/Footer";
@@ -22,7 +21,6 @@ export default function Landing() {
       <WhatItCatches />
       <HowItWorks />
       <Tones />
-      <ChooseAi />
       <Privacy />
       <OpenSource />
       <Faq />

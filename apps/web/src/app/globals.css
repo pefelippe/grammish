@@ -88,19 +88,6 @@ body {
   background: var(--color-brand);
 }
 
-/* Hero demo */
-.demo-caret {
-  display: inline-block; width: 2px; height: 1.15em; margin-left: 1px; vertical-align: -0.2em;
-  background: var(--color-brand); animation: caret 1s steps(1) infinite;
-}
-@keyframes caret { 50% { opacity: 0; } }
-.demo-flag { animation: flag-in 400ms ease-out; }
-@keyframes flag-in { from { text-decoration-color: transparent; } }
-.demo-fixed { border-radius: 4px; animation: fixed-in 1.2s ease-out; }
-@keyframes fixed-in { from { background: var(--color-brand-tint); } }
-.demo-card { animation: card-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-@keyframes card-in { from { opacity: 0; transform: translateY(8px); } }
-
 /* Tone demo: the rewrite fades in on each switch */
 .tone-swap { animation: swap 280ms ease-out; }
 @keyframes swap { from { opacity: 0; transform: translateY(4px); } }
@@ -115,32 +102,7 @@ body {
   .faq[open]::details-content { block-size: auto; }
 }
 
-/* Cards lift on hover */
-.lift { transition: transform 250ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 250ms; }
-.lift:hover { transform: translateY(-4px); box-shadow: 0 24px 44px -26px rgba(22, 24, 29, 0.35); }
-
-/* Apps strip scrolls on its own; the list is rendered twice for a seamless loop */
-.marquee { display: flex; gap: 56px; width: max-content; animation: marquee 32s linear infinite; }
-.marquee:hover { animation-play-state: paused; }
-@keyframes marquee { to { transform: translateX(-50%); } }
-
-/* Small looping illustrations in "How it works" */
-.bar-fill { animation: fill 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
-@keyframes fill { 0% { width: 0; } 70%, 100% { width: 100%; } }
-.pulse { animation: pulse 2s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: 0.35; } }
-.loop-wave { animation: loop-wave 5s infinite both; }
-@keyframes loop-wave { 0%, 20% { text-decoration-color: transparent; } 28%, 85% {} 95%, 100% { text-decoration-color: transparent; } }
-.loop-card { animation: loop-card 5s infinite both; }
-@keyframes loop-card { 0%, 28% { opacity: 0; transform: translateY(8px); } 36%, 85% { opacity: 1; transform: none; } 95%, 100% { opacity: 0; } }
-
 @media (prefers-reduced-motion: reduce) {
-  .demo-caret, .demo-flag, .demo-fixed, .demo-card, .tone-swap, .marquee, .bar-fill, .pulse, .loop-wave, .loop-card { animation: none; }
-  .lift, .lift:hover { transition: none; transform: none; }
+  .tone-swap { animation: none; }
   .faq::details-content { transition: none; }
 }
-
-/* "Make it yours" step: the selected tone glides in */
-.tone-pick { background: #fff; color: var(--color-ink); box-shadow: 0 1px 2px rgba(22, 24, 29, 0.12); animation: tone-pick 4s ease-in-out infinite; }
-@keyframes tone-pick { 0%, 100% { transform: translateX(-100%); } 35%, 65% { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .tone-pick { animation: none; } }
