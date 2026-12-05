@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "grammish-desktop"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "grammish-core",
  "reqwest 0.12.28",
