@@ -1,114 +1,114 @@
 # Grammish
 
-Assistente de escrita em inglês que observa o campo de texto onde você está digitando, em qualquer app, e sugere correções usando LLMs (Claude, OpenAI, Gemini).
+An English writing assistant that watches the text field you're typing in, in any app, and suggests corrections using LLMs (Claude, OpenAI, Gemini).
 
-## Estrutura
+## Layout
 
 ```
-apps/desktop/    App Tauri v2: UI em React/TS, núcleo em Rust (monitor de texto, configurações locais)
-apps/web/        Next.js: landing, painel do usuário, admin, página de conexão do app
-services/api/    API em Go + Postgres: instalações anônimas, provedores, /v1/check, /v1/rewrite, uso, admin
+apps/desktop/    Tauri v2 app: React/TS UI, Rust core (text monitor, local settings)
+apps/web/        Next.js: landing page, user dashboard, admin, app connection page
+services/api/    Go API + Postgres: anonymous installs, providers, /v1/check, /v1/rewrite, usage, admin
 ```
 
-## Fases
+## Phases
 
-1. ✅ **Monitor passivo:** o app lê o campo focado via UI Automation (Windows), espera a digitação parar e mostra as sugestões num painel.
-2. ✅ **API completa:** contas (argon2id), sessões, Postgres com migrations, Claude/OpenAI/Gemini, escolha de provedor e modelo por usuário, chave própria (BYOK) criptografada com AES-GCM, registro de uso e custo, limite de checks por minuto, endpoints de admin.
-3. ✅ **Web + app sem conta:** landing com download, admin (uso, instalações, provedores com botão Test). O app não tem login: na primeira execução ele se registra como instalação anônima e guarda tom, provedor, modelo e chave própria no computador.
-4. Overlay com sublinhados nos campos e aplicar sugestão com um clique.
-5. Instaladores assinados (Windows/macOS), auto-update e monitor do macOS.
+1. ✅ **Passive monitor:** the app reads the focused field through UI Automation (Windows), waits for typing to stop and shows suggestions in a panel.
+2. ✅ **Full API:** accounts (argon2id), sessions, Postgres with migrations, Claude/OpenAI/Gemini, per-user provider and model choice, bring-your-own key (BYOK) encrypted with AES-GCM, usage and cost logging, a checks-per-minute limit, admin endpoints.
+3. ✅ **Web + account-free app:** landing page with download, admin (usage, installs, providers with a Test button). The app has no login: on first run it registers as an anonymous install and keeps tone, provider, model and your own key on the computer.
+4. Overlay with underlines in the fields, and apply a suggestion in one click.
+5. Signed installers (Windows/macOS), auto-update and the macOS monitor.
 
-## Rodando o backend (API + Postgres + web)
+## Running the backend (API + Postgres + web)
 
-### Com Docker
+### With Docker
 
 ```bash
-cp .env.example .env     # preencha GRAMMISH_ENCRYPTION_KEY (openssl rand -hex 32) e seu email em GRAMMISH_ADMIN_EMAILS
+cp .env.example .env     # fill in GRAMMISH_ENCRYPTION_KEY (openssl rand -hex 32) and your email in GRAMMISH_ADMIN_EMAILS
 docker compose up --build
 ```
 
-- Web: http://localhost:3000. O admin fica em `/login`: crie a conta com o email de `GRAMMISH_ADMIN_EMAILS` (só esses emails podem criar conta).
+- Web: http://localhost:3000. The admin lives at `/login`: create the account with the email from `GRAMMISH_ADMIN_EMAILS` (only those emails can sign up).
 - API: http://localhost:8787.
-- Chaves dos provedores: no `.env` (`ANTHROPIC_API_KEY`...) ou na página Admin, que tem prioridade.
+- Provider keys: in `.env` (`ANTHROPIC_API_KEY`...) or on the Admin page, which takes precedence.
 
-### Sem Docker
+### Without Docker
 
-Requer Go 1.26+, Node 20+, pnpm e um Postgres.
+Requires Go 1.26+, Node 20+, pnpm and a Postgres.
 
 ```bash
 # API
 cd services/api
 export DATABASE_URL=postgres://grammish:grammish@localhost:5432/grammish?sslmode=disable
-export GRAMMISH_ENCRYPTION_KEY=$(openssl rand -hex 32)   # guarde: sem ela as chaves salvas ficam ilegíveis
-export GRAMMISH_ADMIN_EMAILS=voce@exemplo.com
-export ANTHROPIC_API_KEY=...                             # ou: ant auth login
-go run .                                                 # aplica as migrations e escuta em :8787
+export GRAMMISH_ENCRYPTION_KEY=$(openssl rand -hex 32)   # keep it: without it the saved keys can't be read
+export GRAMMISH_ADMIN_EMAILS=you@example.com
+export ANTHROPIC_API_KEY=...                             # or: ant auth login
+go run .                                                 # applies the migrations and listens on :8787
 
-# Web (outro terminal)
+# Web (another terminal)
 cd apps/web
 cp .env.example .env.local
 pnpm dev                                                 # http://localhost:3000
 ```
 
-### Variáveis da API
+### API variables
 
-| Variável | Padrão | Para quê |
+| Variable | Default | Purpose |
 |---|---|---|
 | `DATABASE_URL` | `postgres://grammish:grammish@localhost:5432/grammish` | Postgres |
-| `GRAMMISH_ENCRYPTION_KEY` | obrigatória | 64 hex (32 bytes), criptografa as chaves de API salvas |
-| `GRAMMISH_ADMIN_EMAILS` | vazio | Únicos emails que podem criar conta, todas de admin |
-| `GRAMMISH_WEB_URL` | `http://localhost:3000` | URL pública do site |
-| `GRAMMISH_DAILY_LIMIT` | `500` | Verificações grátis por instalação por dia com as chaves do serviço (0 = sem limite). Com chave própria não há limite diário |
-| `GRAMMISH_TRUST_PROXY` | vazio | `1` atrás de proxy reverso, para limitar novas instalações pelo IP do `X-Forwarded-For` |
-| `GRAMMISH_WEB_ORIGINS` | igual a `GRAMMISH_WEB_URL` | Origens liberadas no CORS (separadas por vírgula) |
-| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | vazio | Chave do serviço quando o admin não salvou uma |
-| `GRAMMISH_ADDR` | `:8787` | Porta |
+| `GRAMMISH_ENCRYPTION_KEY` | required | 64 hex chars (32 bytes); encrypts the saved API keys |
+| `GRAMMISH_ADMIN_EMAILS` | empty | The only emails that can sign up; all are admins |
+| `GRAMMISH_WEB_URL` | `http://localhost:3000` | Public site URL |
+| `GRAMMISH_DAILY_LIMIT` | `500` | Free checks per install per day on the service keys (0 = no limit). No daily limit with your own key |
+| `GRAMMISH_TRUST_PROXY` | empty | `1` behind a reverse proxy, to limit new installs by the `X-Forwarded-For` IP |
+| `GRAMMISH_WEB_ORIGINS` | same as `GRAMMISH_WEB_URL` | Origins allowed by CORS (comma-separated) |
+| `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | empty | Service key when the admin hasn't saved one |
+| `GRAMMISH_ADDR` | `:8787` | Port |
 
-## App desktop (no Windows, fora do WSL)
+## Desktop app (on Windows, outside WSL)
 
-O app precisa rodar nativo para enxergar as outras janelas, então não roda em Docker. Copie o repositório para uma pasta do Windows: compilar a partir de `\\wsl$\...` é lento e costuma falhar.
+The app must run natively to see other windows, so it doesn't run in Docker. Copy the repository to a Windows folder: building from `\\wsl$\...` is slow and often fails.
 
-Pré-requisitos: [Rust](https://rustup.rs) (toolchain MSVC + "Desktop development with C++" do Visual Studio Build Tools), Node 20+ e pnpm.
+Prerequisites: [Rust](https://rustup.rs) (MSVC toolchain + "Desktop development with C++" from Visual Studio Build Tools), Node 20+ and pnpm.
 
 ```powershell
 pnpm install
 cd apps/desktop
-$env:GRAMMISH_API_URL = "http://localhost:8787"   # o WSL2 repassa localhost para o Windows
+$env:GRAMMISH_API_URL = "http://localhost:8787"   # WSL2 forwards localhost to Windows
 pnpm tauri dev
 ```
 
-Não há login: o app já começa a funcionar. Escreva em inglês no Notepad, no Slack ou no Chrome. A engrenagem abre as configurações (tom, provedor, modelo, chave própria). Para um build de produção, defina `GRAMMISH_API_URL` antes do `pnpm tauri build`: o valor fica embutido no app.
+There's no login: the app starts working right away. Write in English in Notepad, Slack or Chrome. The gear opens the settings (tone, provider, model, your own key). For a production build, set `GRAMMISH_API_URL` before `pnpm tauri build`: the value is baked into the app.
 
-## Como funciona
+## How it works
 
-- **Monitor** (`apps/desktop/src-tauri/src/monitor/windows.rs`): a cada 400ms lê o elemento focado via UI Automation. Ignora campos de senha, conteúdo somente leitura e a própria janela do Grammish. Acima de 6000 caracteres, envia só o parágrafo do cursor.
-- **Checker** (`checker.rs`): debounce de 900ms, pula texto que não é inglês (detecção local com `whatlang`), cancela a verificação em andamento quando você volta a digitar e chama `POST /v1/check` com tom, provedor e modelo das configurações.
-- **Instalação** (`client.rs` + `services/api/installs.go`): na primeira chamada o app faz `POST /v1/installs` e guarda o token em `install.json`; as configurações ficam em `settings.json`, na pasta de configuração do app. Novas instalações são limitadas por IP; cada instalação tem limite por minuto e por dia.
-- **Roteamento** (`services/api/providers.go`): provedor e modelo pedidos pelo app, ou o padrão do admin. Se o app manda a chave própria (header `X-Provider-Key`), ela é usada só naquela chamada, sem ser salva nem logada, custo registrado como $0 e sem limite diário; senão a chave do serviço salva no admin; senão a variável de ambiente.
-- **Offsets** (`services/api/check.go`): o modelo devolve trecho original e correção. A API localiza cada trecho e calcula as posições em UTF-16, a unidade da UI Automation e do JavaScript.
-- **Idiomas:** inglês e português brasileiro. O app detecta o idioma localmente (`en`, `pt-BR`, ou `auto` em textos curtos, quando a IA decide) e não envia outros idiomas. As explicações saem no idioma da interface do app (inglês ou português, igual ao do computador ou escolhido nas configurações).
-- **Regras** (`services/api/prompts/check.md` e `rewrite.md`): o que marcar e o que não marcar, regras de cada tom, formato das explicações, e o texto do usuário tratado sempre como dado, nunca como instrução. As tags do texto são escapadas antes do envio. Os mesmos arquivos valem para Claude, OpenAI e Gemini, todos com saída em JSON schema.
-- **Tons** (neutral, formal, casual): escolhidos no app e enviados em cada chamada de `/v1/check` e `/v1/rewrite`.
-- **Rewrite** (`POST /v1/rewrite`): reescreve o texto inteiro no tom escolhido, mantendo fatos, estrutura e tamanho. No app, botão "Rewrite as …" abaixo do texto.
-- **Testar provedor** (admin, botão Test): faz uma verificação real com a chave do serviço e mostra latência e sugestões, ou o erro do provedor (chave recusada, modelo inexistente, limite).
+- **Monitor** (`apps/desktop/src-tauri/src/monitor/windows.rs`): every 400ms it reads the focused element through UI Automation. It skips password fields, read-only content and Grammish's own window. Above 6000 characters, it sends only the paragraph at the cursor.
+- **Checker** (`checker.rs`): 900ms debounce, skips text that isn't English (local detection with `whatlang`), cancels the check in flight when you start typing again, and calls `POST /v1/check` with the tone, provider and model from the settings.
+- **Install** (`client.rs` + `services/api/installs.go`): on the first call the app does `POST /v1/installs` and stores the token in `install.json`; settings live in `settings.json`, in the app's config folder. New installs are limited per IP; each install has a per-minute and per-day limit.
+- **Routing** (`services/api/providers.go`): the provider and model the app asks for, or the admin's default. If the app sends its own key (`X-Provider-Key` header), it's used for that call only, never saved or logged, cost recorded as $0 and no daily limit; otherwise the service key saved in the admin; otherwise the environment variable.
+- **Offsets** (`services/api/check.go`): the model returns the original span and the fix. The API finds each span and computes positions in UTF-16, the unit used by UI Automation and JavaScript.
+- **Languages:** English and Brazilian Portuguese. The app detects the language locally (`en`, `pt-BR`, or `auto` for short texts, when the AI decides) and doesn't send other languages. Explanations come in the app's interface language (English or Portuguese, matching the computer or chosen in the settings).
+- **Rules** (`services/api/prompts/check.md` and `rewrite.md`): what to flag and what not to, the rules for each tone, the format of explanations, and the user's text always treated as data, never as instructions. Tags in the text are escaped before sending. The same files apply to Claude, OpenAI and Gemini, all with JSON schema output.
+- **Tones** (neutral, formal, casual): chosen in the app and sent with every `/v1/check` and `/v1/rewrite` call.
+- **Rewrite** (`POST /v1/rewrite`): rewrites the whole text in the chosen tone, keeping facts, structure and length. In the app, a "Rewrite as …" button below the text.
+- **Test provider** (admin, Test button): runs a real check with the service key and shows latency and suggestions, or the provider's error (key rejected, model not found, rate limit).
 
-## Testes
+## Tests
 
 ```bash
 cd services/api
-go test ./...                                   # unitários
-go test -tags integration ./...                 # API inteira contra um Postgres real (baixado automaticamente, sem Docker)
+go test ./...                                   # unit
+go test -tags integration ./...                 # the whole API against a real Postgres (downloaded automatically, no Docker)
 ```
 
-## Limitações conhecidas
+## Known limitations
 
-- Apps se comportam de formas diferentes na UI Automation. Chrome/Edge expõem melhor os campos com a acessibilidade ativa (`chrome://accessibility`).
-- "Copy fix" só copia a correção; aplicar direto no campo vem na fase 4.
-- O token do desktop fica num arquivo; mover para o cofre do sistema (Credential Manager/Keychain) é uma melhoria planejada.
-- O limite de checks por minuto é em memória: vale para uma instância da API.
-- Preços de OpenAI e Gemini começam em 0: preencha no Admin para a estimativa de custo funcionar.
-- O monitor do macOS ainda é um stub.
+- Apps behave differently under UI Automation. Chrome/Edge expose fields better with accessibility turned on (`chrome://accessibility`).
+- "Copy fix" only copies the correction; applying it directly in the field comes in phase 4.
+- The desktop token lives in a file; moving it to the system vault (Credential Manager/Keychain) is a planned improvement.
+- The checks-per-minute limit is in memory: it holds for a single API instance.
+- OpenAI and Gemini prices start at 0: fill them in on the Admin page for cost estimates to work.
+- The macOS monitor is still a stub.
 
-## Licença
+## License
 
-Código aberto sob a licença [MIT](LICENSE). Grátis, sem conta: baixe, abra e escreva.
+Open source under the [MIT](LICENSE) license. Free, no account: download, open and write.

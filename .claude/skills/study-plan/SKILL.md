@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 Gera `docs/ARCHITECTURE.md`: o estudo detalhado do Grammish frente aos 9 pontos de `reference/nine-points.md`, com o objetivo de ter uma IA robusta rodando inteira no computador da pessoa. Depois **leva o resultado para `docs/plano-local.md`**, o plano de implementação: o estudo só termina quando cada tarefa nova está numa fase do plano.
 
-O documento é escrito em **português do Brasil**, como o README e o plano.
+O documento é escrito em **português do Brasil**, como o plano (o README é em inglês).
 
 ## Regras de custo
 
