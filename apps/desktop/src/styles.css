@@ -172,3 +172,5 @@ ins { text-decoration: none; font-weight: 600; }
 
 /* update ready */
 .update-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px 8px 20px; background: var(--primary-tint); color: var(--primary-hover); font-size: 13px; font-weight: 500; }
+.block { display: block; }
+.btn-secondary.small { min-height: 36px; font-size: 13px; padding: 0 16px; }

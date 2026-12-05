@@ -1,3 +1,4 @@
+import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { createStore, useStore } from "./store";
@@ -7,6 +8,9 @@ import { createStore, useStore } from "./store";
 
 export type UpdateState =
   | { stage: "none" }
+  | { stage: "checking" }
+  | { stage: "latest" }
+  | { stage: "check_failed"; error: string }
   | { stage: "ready"; version: string }
   | { stage: "installing"; version: string; percent: number | null }
   | { stage: "failed"; version: string; error: string };
@@ -33,6 +37,21 @@ async function look() {
   }
 }
 
+/** The "Check for updates" button: like the background check, but says how it went. */
+export async function checkNow() {
+  const stage = store.get().stage;
+  if (stage === "installing" || stage === "checking") return;
+  if (stage === "ready") return;
+  store.set({ stage: "checking" });
+  try {
+    const update = await check();
+    pending = update;
+    store.set(update ? { stage: "ready", version: update.version } : { stage: "latest" });
+  } catch (e) {
+    store.set({ stage: "check_failed", error: String(e) });
+  }
+}
+
 /** Downloads the update, installs it and restarts the app. */
 export async function installUpdate() {
   const update = pending;
@@ -52,6 +71,13 @@ export async function installUpdate() {
   } catch (e) {
     store.set({ stage: "failed", version: update.version, error: String(e) });
   }
+}
+
+const version = getVersion().catch(() => "");
+
+/** This app's version, e.g. "0.1.2". */
+export function appVersion(): Promise<string> {
+  return version;
 }
 
 export function useUpdate(): UpdateState {

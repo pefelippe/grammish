@@ -1,5 +1,6 @@
 import { Suspense, use, useState } from "react";
 import { ToneSwitch } from "../components/ToneSwitch";
+import { UpdatesField } from "../components/UpdatesField";
 import { useT } from "../i18n";
 import { commands, modelsFor, type Result } from "../lib/commands";
 import { parseKeyPaste } from "../lib/keys";
@@ -52,6 +53,11 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
             <option value="pt-BR">Português (Brasil)</option>
           </select>
         </label>
+
+        <hr className="divider" />
+        <Suspense fallback={null}>
+          <UpdatesField />
+        </Suspense>
 
         {error && <p className="error-text">{error}</p>}
       </div>

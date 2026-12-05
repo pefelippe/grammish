@@ -5,7 +5,7 @@ import { installUpdate, useUpdate } from "../lib/update";
 export function UpdateBar() {
   const t = useT();
   const update = useUpdate();
-  if (update.stage === "none") return null;
+  if (update.stage !== "ready" && update.stage !== "installing" && update.stage !== "failed") return null;
 
   return (
     <div className="update-bar" role="status">
