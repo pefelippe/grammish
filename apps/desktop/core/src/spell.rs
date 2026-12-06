@@ -70,7 +70,8 @@ impl Speller {
 
     /// Misspelled words in `text`, each with the dictionary's first
     /// suggestion. Skips protected spans (links, code, numbers), acronyms,
-    /// the person's words, and the word still being typed at the end.
+    /// and the person's words. The last word counts too: the checker only
+    /// runs after a pause, so it is no longer being typed.
     pub fn check(&self, text: &str, lang: Lang, words: &[String]) -> Vec<Suggestion> {
         if self.is_empty() {
             return vec![];
@@ -79,7 +80,7 @@ impl Speller {
         let mut out = Vec::new();
         for (start, word) in split_words(text) {
             let end = start + word.len();
-            if end == text.len() || protected.iter().any(|r| start < r.end && r.start < end) {
+            if protected.iter().any(|r| start < r.end && r.start < end) {
                 continue;
             }
             let letters = word.chars().filter(|c| c.is_alphabetic()).count();

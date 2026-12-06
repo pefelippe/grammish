@@ -193,8 +193,10 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                 }
                 // Short text gets the dictionaries only: too little for the model.
                 let short = words < MIN_WORDS;
-                // Text in other languages never leaves the computer.
-                let Some(language) = grammish_core::lang::detect(&snap.text) else {
+                // Text in other languages never leaves the computer. A word or
+                // two is too little to tell: both dictionaries check it.
+                let detected = if short { Some(Lang::Auto) } else { grammish_core::lang::detect(&snap.text) };
+                let Some(language) = detected else {
                     last_checked = Some(snap);
                     continue;
                 };
