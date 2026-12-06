@@ -19,7 +19,7 @@ pub const POPOVER: &str = "popover";
 const OFFSCREEN: i32 = -32000;
 /// The popover's size in logical pixels; its page fits the card inside.
 const POPOVER_W: f64 = 340.0;
-const POPOVER_H: f64 = 200.0;
+const POPOVER_H: f64 = 230.0;
 /// Room around the field for the underlines below its last line.
 const PAD: i32 = 8;
 const LAYOUT_EVERY: Duration = Duration::from_millis(200);

@@ -18,6 +18,7 @@ const POLL_EVERY: Duration = Duration::from_millis(400);
 /// The overlay follows the field and the mouse more often than the text is read.
 const TICK: Duration = Duration::from_millis(80);
 const DEBOUNCE: Duration = Duration::from_millis(900);
+/// Below this many words only the dictionaries check the text.
 const MIN_WORDS: usize = 3;
 
 /// Pause state: paused indefinitely, paused until a time, or running.
@@ -186,9 +187,12 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
             },
             _ = tokio::time::sleep(DEBOUNCE), if pending.is_some() => {
                 let snap = pending.take().unwrap();
-                if last_checked.as_ref() == Some(&snap) || snap.text.split_whitespace().count() < MIN_WORDS {
+                let words = snap.text.split_whitespace().count();
+                if last_checked.as_ref() == Some(&snap) || words == 0 {
                     continue;
                 }
+                // Short text gets the dictionaries only: too little for the model.
+                let short = words < MIN_WORDS;
                 // Text in other languages never leaves the computer.
                 let Some(language) = grammish_core::lang::detect(&snap.text) else {
                     last_checked = Some(snap);
@@ -229,7 +233,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                     // The dictionaries answer at once; the model's answer replaces theirs.
                     let started = Instant::now();
                     let spelling = gateway.spell(&req);
-                    if settings.spelling_only {
+                    if settings.spelling_only || short {
                         publish(spelling, started.elapsed().as_millis() as u64, "spelling".into(), "hunspell".into(), true);
                         emit_status(&app, "watching", String::new());
                         return;

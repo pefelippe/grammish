@@ -30,3 +30,7 @@ export function IconAlert() {
 export function IconKey() {
   return <svg width="24" height="24" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}><circle cx="8" cy="15" r="4" /><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2" /></svg>;
 }
+
+export function IconX() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2.2}><path d="M6 6l12 12M18 6 6 18" /></svg>;
+}

@@ -196,12 +196,27 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 .squiggle.clarity { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%231d5fd6' stroke-width='1.4'/%3E%3C/svg%3E"); }
 .squiggle.tone { --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='4'%3E%3Cpath d='M0 3 Q2 0 4 2 T8 1' fill='none' stroke='%236741d9' stroke-width='1.4'/%3E%3C/svg%3E"); }
 .popover {
-  position: fixed; left: 6px; right: 6px; bottom: 6px; max-height: calc(100vh - 12px); overflow: auto;
-  display: flex; flex-direction: column; gap: 6px; padding: 14px 16px;
+  position: fixed; left: 6px; right: 6px; bottom: 6px; max-height: calc(100vh - 12px); overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 10px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
   box-shadow: 0 18px 40px -18px rgba(22, 24, 29, 0.35);
 }
-.popover .row { margin-top: 4px; }
+.pop-head { display: flex; align-items: center; justify-content: space-between; }
+.pop-close { border: 0; background: none; color: var(--muted); width: 26px; height: 26px; border-radius: 999px; display: grid; place-items: center; margin: -4px -6px -4px 0; }
+.pop-close:hover { background: var(--hover); color: var(--ink); }
+.pop-fix { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.pop-accept {
+  border: 0; background: var(--primary); color: #fff; font-size: 15px; font-weight: 600;
+  padding: 7px 14px; border-radius: 10px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.pop-accept:hover { background: var(--primary-hover); }
+.pop-accept:disabled { opacity: 0.7; }
+.pop-original { color: var(--muted); font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; min-width: 0; }
+.pop-foot .why-btn { margin: 0; }
+.pop-foot .why { margin: 0 0 2px; flex-basis: 100%; order: -1; font-size: 12px; line-height: 1.45; }
+.pop-links { margin-left: auto; display: flex; white-space: nowrap; }
+.popover .link-btn { min-height: 26px; font-size: 12px; white-space: nowrap; }
 
 /* The model on this computer */
 .setup-col { display: flex; flex-direction: column; gap: 14px; justify-content: center; }
