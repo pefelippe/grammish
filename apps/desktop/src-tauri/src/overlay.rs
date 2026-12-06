@@ -1,13 +1,15 @@
 //! Suggestions over the text. A transparent, click-through window laid over
 //! the field draws a wavy underline under each suggestion, and resting the
 //! mouse on one opens a small popover window above it with the fix.
+//! Selecting text shows a small "Review" button next to it; it grows into a
+//! card with a rewrite that can replace the selection.
 //!
 //! Runs on the monitor thread, which owns UI Automation. Both windows are
 //! created once, never take focus, and are "hidden" by moving them off screen
 //! (showing a window on Windows can steal focus from the field).
 
 use crate::checker::Suggestion;
-use crate::monitor::{Layout, Mark, Rect, TextMonitor};
+use crate::monitor::{Layout, Mark, Rect, Selection, TextMonitor};
 use serde::Serialize;
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -15,6 +17,7 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, Webview
 
 pub const OVERLAY: &str = "overlay";
 pub const POPOVER: &str = "popover";
+pub const SELECTION: &str = "selection";
 
 const OFFSCREEN: i32 = -32000;
 /// The popover's size in logical pixels; its page fits the card inside.
@@ -25,6 +28,14 @@ const PAD: i32 = 8;
 const LAYOUT_EVERY: Duration = Duration::from_millis(200);
 const OPEN_AFTER: Duration = Duration::from_millis(120);
 const CLOSE_AFTER: Duration = Duration::from_millis(400);
+/// The selection button and card, in logical pixels.
+const CHIP_W: f64 = 120.0;
+const CHIP_H: f64 = 44.0;
+const CARD_W: f64 = 380.0;
+const CARD_H: f64 = 280.0;
+const SELECTION_EVERY: Duration = Duration::from_millis(200);
+/// A selection must stay put this long before the button shows.
+const SELECTION_SETTLE: Duration = Duration::from_millis(500);
 
 pub enum Msg {
     /// A finished check: underline these suggestions while the field holds `text`.
@@ -32,6 +43,11 @@ pub enum Msg {
     Clear,
     Apply(u32),
     Dismiss(u32),
+    /// The selection button was clicked: grow it into the card.
+    ExpandSelection,
+    CloseSelection,
+    /// Type this over the selection.
+    ReplaceSelection(String),
 }
 
 /// Sends to the overlay on the monitor thread. Managed state for the commands.
@@ -54,9 +70,24 @@ pub fn dismiss_suggestion(overlay: tauri::State<'_, OverlayTx>, id: u32) {
     overlay.send(Msg::Dismiss(id));
 }
 
-/// Creates the two windows, off screen. Call once at startup.
+#[tauri::command]
+pub fn expand_selection(overlay: tauri::State<'_, OverlayTx>) {
+    overlay.send(Msg::ExpandSelection);
+}
+
+#[tauri::command]
+pub fn close_selection(overlay: tauri::State<'_, OverlayTx>) {
+    overlay.send(Msg::CloseSelection);
+}
+
+#[tauri::command]
+pub fn replace_selection(overlay: tauri::State<'_, OverlayTx>, text: String) {
+    overlay.send(Msg::ReplaceSelection(text));
+}
+
+/// Creates the three windows, off screen. Call once at startup.
 pub fn create_windows(app: &AppHandle) -> tauri::Result<()> {
-    for label in [OVERLAY, POPOVER] {
+    for label in [OVERLAY, POPOVER, SELECTION] {
         let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
             .title("Grammish")
             .transparent(true)
@@ -109,6 +140,28 @@ struct Shown {
     items: Vec<Suggestion>,
 }
 
+#[derive(Clone, Serialize)]
+struct SelectionView {
+    app: String,
+    text: String,
+    /// "chip" (the button) or "card" (the rewrite).
+    mode: &'static str,
+}
+
+#[derive(Clone, Serialize)]
+struct SelectionResult {
+    error: String,
+}
+
+/// The selection being offered, and the window around it.
+struct Selected {
+    sel: Selection,
+    seen_at: Instant,
+    /// Where its window is, once shown.
+    rect: Option<Rect>,
+    expanded: bool,
+}
+
 struct Open {
     id: u32,
     rect: Rect,
@@ -125,11 +178,18 @@ pub struct Overlay {
     popover: Option<Open>,
     /// The mark under the mouse, and since when: the popover opens after a short rest.
     hovering: Option<(u32, Instant)>,
+    selected: Option<Selected>,
+    /// The last selection closed by the person: not offered again.
+    declined: Option<String>,
+    selection_polled_at: Instant,
 }
 
 impl Overlay {
     pub fn new(app: AppHandle, rx: Receiver<Msg>) -> Self {
-        Self { app, rx, shown: None, layout: None, laid_out_at: Instant::now(), overlay_rect: None, popover: None, hovering: None }
+        Self {
+            app, rx, shown: None, layout: None, laid_out_at: Instant::now(), overlay_rect: None, popover: None, hovering: None,
+            selected: None, declined: None, selection_polled_at: Instant::now(),
+        }
     }
 
     /// One step: take messages, follow the field on screen, and open or close
@@ -138,7 +198,13 @@ impl Overlay {
         while let Ok(msg) = self.rx.try_recv() {
             self.handle(msg, mon);
         }
-        if !enabled || self.shown.is_none() {
+        if !enabled {
+            self.set_layout(None);
+            self.close_selection();
+            return;
+        }
+        self.follow_selection(mon);
+        if self.shown.is_none() {
             self.set_layout(None);
             return;
         }
@@ -171,19 +237,125 @@ impl Overlay {
                 let result = mon.apply(&shown.text, &mark, &s.replacement);
                 let error = result.err().unwrap_or_default();
                 // Every fix typed into another app is recorded, without the text.
-                if let Some(ai) = self.app.try_state::<std::sync::Arc<crate::ai::Ai>>() {
-                    if let Some(store) = ai.store.as_ref() {
-                        let outcome = if error.is_empty() { format!("applied {}", s.kind.as_str()) } else { format!("refused: {error}") };
-                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-                        store.audit(now, &shown.app, &s.original, &s.replacement, &outcome);
-                    }
-                }
+                self.audit(&shown.app, &s.original, &s.replacement, if error.is_empty() { format!("applied {}", s.kind.as_str()) } else { format!("refused: {error}") });
                 let _ = self.app.emit_to(POPOVER, "popover:result", ApplyResult { id, error: error.clone() });
                 if error.is_empty() {
                     // The text changed under every other mark too: wait for the next check.
                     self.shown = None;
                     self.set_layout(None);
                 }
+            }
+            Msg::ExpandSelection => {
+                let Some(selected) = &mut self.selected else { return };
+                selected.expanded = true;
+                self.place_selection();
+            }
+            Msg::CloseSelection => {
+                self.declined = self.selected.as_ref().map(|s| s.sel.text.clone());
+                self.close_selection();
+            }
+            Msg::ReplaceSelection(replacement) => {
+                let Some(selected) = &self.selected else { return };
+                let result = mon.replace_selection(&selected.sel.text, &replacement);
+                let error = result.err().unwrap_or_default();
+                self.audit(&selected.sel.app, &selected.sel.text, &replacement, if error.is_empty() { "applied rewrite".into() } else { format!("refused: {error}") });
+                let _ = self.app.emit_to(SELECTION, "selection:result", SelectionResult { error: error.clone() });
+                if error.is_empty() {
+                    self.close_selection();
+                }
+            }
+        }
+    }
+
+    /// Records a change typed into another app, with hashes and no text.
+    fn audit(&self, app: &str, original: &str, replacement: &str, outcome: String) {
+        if let Some(ai) = self.app.try_state::<std::sync::Arc<crate::ai::Ai>>() {
+            if let Some(store) = ai.store.as_ref() {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+                store.audit(now, app, original, replacement, &outcome);
+            }
+        }
+    }
+
+    fn is_off_in(&self, app: &str) -> bool {
+        self.app.try_state::<std::sync::Arc<crate::ai::Ai>>().is_some_and(|ai| ai.is_off_in(app))
+    }
+
+    /// Offers a review of the selected text: the button once the selection
+    /// settles, the card after a click. The card stays while the mouse is on it.
+    fn follow_selection(&mut self, mon: &dyn TextMonitor) {
+        if self.selection_polled_at.elapsed() < SELECTION_EVERY {
+            return;
+        }
+        self.selection_polled_at = Instant::now();
+        let current = mon.selection();
+        let mouse_on_card = match (&self.selected, mon.cursor()) {
+            (Some(Selected { rect: Some(r), expanded: true, .. }), Some((x, y))) => r.contains(x, y, 0),
+            _ => false,
+        };
+        let same = matches!((&self.selected, &current), (Some(s), Some(c)) if s.sel.text == c.text);
+        if same {
+            let Some(selected) = &mut self.selected else { return };
+            let moved = current.as_ref().is_some_and(|c| c.rects != selected.sel.rects);
+            if let Some(c) = current {
+                selected.sel = c;
+            }
+            let ready = selected.rect.is_none() && selected.seen_at.elapsed() >= SELECTION_SETTLE;
+            if (ready && self.popover.is_none()) || (moved && selected.rect.is_some()) {
+                self.place_selection();
+            }
+            return;
+        }
+        if mouse_on_card {
+            return;
+        }
+        self.close_selection();
+        if let Some(sel) = current {
+            if self.declined.as_deref() == Some(sel.text.as_str()) || self.is_off_in(&sel.app) {
+                return;
+            }
+            self.declined = None;
+            self.selected = Some(Selected { sel, seen_at: Instant::now(), rect: None, expanded: false });
+        }
+    }
+
+    /// Puts the button (or the card) by the selection: below its last line,
+    /// or above its first when there is no room; kept on the screen.
+    fn place_selection(&mut self) {
+        let Some(window) = self.app.get_webview_window(SELECTION) else { return };
+        let Some(selected) = &mut self.selected else { return };
+        let (Some(first), Some(last)) = (selected.sel.rects.first().copied(), selected.sel.rects.last().copied()) else { return };
+        let monitor = window.monitor_from_point(last.x as f64, last.y as f64).ok().flatten();
+        let scale = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
+        let (lw, lh) = if selected.expanded { (CARD_W, CARD_H) } else { (CHIP_W, CHIP_H) };
+        let (w, h) = ((lw * scale) as i32, (lh * scale) as i32);
+        let (mx, my, mw, mh) = monitor
+            .as_ref()
+            .map(|m| (m.position().x, m.position().y, m.size().width as i32, m.size().height as i32))
+            .unwrap_or((0, 0, i32::MAX / 2, i32::MAX / 2));
+        let gap = (4.0 * scale) as i32;
+        let mut y = last.y + last.h + gap;
+        if y + h > my + mh {
+            y = first.y - h - gap;
+        }
+        let x = if selected.expanded { first.x - (12.0 * scale) as i32 } else { last.x + last.w - w / 2 };
+        let x = x.clamp(mx, (mx + mw - w).max(mx));
+        let y = y.clamp(my, (my + mh - h).max(my));
+        let rect = Rect { x, y, w, h };
+        let view = SelectionView { app: selected.sel.app.clone(), text: selected.sel.text.clone(), mode: if selected.expanded { "card" } else { "chip" } };
+        let changed = selected.rect != Some(rect);
+        selected.rect = Some(rect);
+        let _ = self.app.emit_to(SELECTION, "selection:show", view);
+        if changed {
+            self.move_window(SELECTION, Some(rect));
+        }
+    }
+
+    fn close_selection(&mut self) {
+        if let Some(selected) = self.selected.take() {
+            if selected.rect.is_some() {
+                self.move_window(SELECTION, None);
+                let _ = self.app.emit_to(SELECTION, "selection:hide", ());
             }
         }
     }

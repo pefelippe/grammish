@@ -2,7 +2,7 @@
 //!
 //! UIA objects are not Send: create and use the monitor on one thread.
 
-use super::{occurrence_before, FieldSnapshot, Layout, Mark, Rect, TextMonitor, MAX_FIELD_CHARS};
+use super::{occurrence_before, FieldSnapshot, Layout, Mark, Rect, Selection, TextMonitor, MAX_FIELD_CHARS, MAX_SELECTION_CHARS};
 use windows::core::{BSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, MAX_PATH, POINT, RECT};
 use windows::Win32::System::Com::SAFEARRAY;
@@ -35,7 +35,9 @@ impl UiaMonitor {
         }
     }
 
-    unsafe fn read(&self) -> windows::core::Result<Option<FieldSnapshot>> {
+    /// The focused element when it is an editable, non-password field of
+    /// another app, with its process id and value pattern.
+    unsafe fn editable_focus(&self) -> windows::core::Result<Option<(IUIAutomationElement, i32, Option<IUIAutomationValuePattern>)>> {
         let el = self.uia.GetFocusedElement()?;
         let pid = el.CurrentProcessId()?;
         if pid == self.own_pid || el.CurrentIsPassword()?.as_bool() {
@@ -56,6 +58,13 @@ impl UiaMonitor {
         } else if !editable_kind {
             return Ok(None);
         }
+        Ok(Some((el, pid, value)))
+    }
+
+    unsafe fn read(&self) -> windows::core::Result<Option<FieldSnapshot>> {
+        let Some((el, pid, value)) = self.editable_focus()? else {
+            return Ok(None);
+        };
 
         let text = match el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) {
             Ok(tp) => {
@@ -170,6 +179,56 @@ impl UiaMonitor {
     }
 }
 
+impl UiaMonitor {
+    /// The field's first selected range and its text, when something is selected.
+    unsafe fn selected(&self) -> windows::core::Result<Option<(IUIAutomationElement, i32, IUIAutomationTextRange, String)>> {
+        let Some((el, pid, _)) = self.editable_focus()? else {
+            return Ok(None);
+        };
+        let Ok(tp) = el.GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId) else {
+            return Ok(None);
+        };
+        let selection = tp.GetSelection()?;
+        if selection.Length()? == 0 {
+            return Ok(None);
+        }
+        let range = selection.GetElement(0)?;
+        let text = range.GetText(MAX_SELECTION_CHARS as i32 + 1)?.to_string();
+        Ok(Some((el, pid, range, text)))
+    }
+
+    unsafe fn selection_inner(&self) -> windows::core::Result<Option<Selection>> {
+        let Some((el, pid, range, text)) = self.selected()? else {
+            return Ok(None);
+        };
+        if text.trim().is_empty() || text.chars().count() > MAX_SELECTION_CHARS || !text.chars().any(char::is_alphabetic) {
+            return Ok(None);
+        }
+        let field = to_rect(el.CurrentBoundingRectangle()?);
+        let rects: Vec<Rect> = bounding_rects(&range)?.into_iter().filter_map(|r| r.clip(&field)).collect();
+        if rects.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Selection { app: process_name(pid as u32), text, rects }))
+    }
+
+    unsafe fn replace_selection_inner(&self, original: &str, replacement: &str) -> Result<(), String> {
+        let (el, _, _, text) = self
+            .selected()
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "The selection is gone. Select the text again.".to_string())?;
+        if text != original {
+            return Err("The selection changed. Select the text again.".into());
+        }
+        // SendInput types wherever the focus is: it must still be this field.
+        let focused = self.uia.GetFocusedElement().map_err(|e| e.to_string())?;
+        if !self.uia.CompareElements(&focused, &el).map_err(|e| e.to_string())?.as_bool() {
+            return Err("The focus moved to another field, so nothing was typed.".into());
+        }
+        type_over_selection(replacement)
+    }
+}
+
 impl TextMonitor for UiaMonitor {
     fn snapshot(&self) -> Option<FieldSnapshot> {
         unsafe { self.read().ok().flatten() }
@@ -181,6 +240,14 @@ impl TextMonitor for UiaMonitor {
 
     fn apply(&self, text: &str, mark: &Mark, replacement: &str) -> Result<(), String> {
         unsafe { self.apply_inner(text, mark, replacement) }
+    }
+
+    fn selection(&self) -> Option<Selection> {
+        unsafe { self.selection_inner().ok().flatten() }
+    }
+
+    fn replace_selection(&self, original: &str, replacement: &str) -> Result<(), String> {
+        unsafe { self.replace_selection_inner(original, replacement) }
     }
 
     fn cursor(&self) -> Option<(i32, i32)> {

@@ -3,8 +3,9 @@ import { StrictMode, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { Popover } from "./overlay/Popover";
+import { SelectionCard } from "./overlay/SelectionCard";
 import { Underlines } from "./overlay/Underlines";
-import { startOverlayBridge } from "./lib/overlay";
+import { startOverlayBridge, startSelectionBridge } from "./lib/overlay";
 import { startEventBridge } from "./lib/events";
 import { startLocalBridge } from "./lib/local";
 import { loadSettings } from "./lib/settings";
@@ -20,6 +21,12 @@ import "./styles.css";
 // (src-tauri/src/overlay.rs). Each starts only what it needs, outside React,
 // before the first render, so components only read stores.
 function boot(label: string): ReactNode {
+  if (label === "selection") {
+    document.documentElement.classList.add("see-through");
+    startSelectionBridge();
+    loadSettings();
+    return <SelectionCard />;
+  }
   if (label === "overlay" || label === "popover") {
     document.documentElement.classList.add("see-through");
     startOverlayBridge(label);

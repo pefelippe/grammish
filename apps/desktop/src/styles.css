@@ -218,6 +218,19 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 .pop-links { margin-left: auto; display: flex; white-space: nowrap; }
 .popover .link-btn { min-height: 26px; font-size: 12px; white-space: nowrap; }
 
+/* By selected text: the Review button, then the rewrite card */
+.sel-chip-wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+.sel-chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--primary);
+  font-size: 13px; font-weight: 600; box-shadow: 0 8px 20px -10px rgba(22, 24, 29, 0.45); white-space: nowrap;
+}
+.sel-chip:hover { background: var(--primary-tint); }
+.sel-card { top: 6px; bottom: 6px; }
+.sel-text { margin: 0; font-size: 14px; line-height: 1.5; flex: 1; min-height: 0; overflow-y: auto; white-space: pre-wrap; }
+.sel-summary { margin: 0; font-size: 12px; max-height: 3em; overflow-y: auto; }
+.sel-actions { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+
 /* The model on this computer */
 .setup-col { display: flex; flex-direction: column; gap: 14px; justify-content: center; }
 .model-download { display: flex; flex-direction: column; gap: 8px; }

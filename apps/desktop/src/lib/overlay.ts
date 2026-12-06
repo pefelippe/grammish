@@ -1,9 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { createStore, useStore } from "./store";
-import type { Kind } from "./types";
+import type { Kind, RewriteResult } from "./types";
+import { commands, settle, type Result } from "./commands";
+import { loadSettings } from "./settings";
 
-// The two windows laid over other apps (src-tauri/src/overlay.rs): the
+// The windows laid over other apps (src-tauri/src/overlay.rs): the
 // underlines, and the popover with one suggestion. Rust moves them and sends
 // what to draw; these stores hold it.
 
@@ -67,3 +69,58 @@ export function dismissSuggestion(id: number) {
 
 export const useMarks = () => useStore(marksStore);
 export const usePopover = () => useStore(popoverStore);
+
+// The selection window: a "Review" button by the selected text, which grows
+// into a card with a rewrite that can replace the selection.
+
+export interface SelectionView {
+  app: string;
+  text: string;
+  mode: "chip" | "card";
+}
+
+export interface SelectionState {
+  view: SelectionView | null;
+  /** The rewrite of the selected text, started when the card opens. */
+  rewrite: Promise<Result<RewriteResult>> | null;
+  error: string;
+  replacing: boolean;
+}
+
+export const selectionStore = createStore<SelectionState>({ view: null, rewrite: null, error: "", replacing: false });
+
+function rewriteOf(view: SelectionView): Promise<Result<RewriteResult>> {
+  return settle(loadSettings().then((s) => commands.rewrite(view.text, view.app, s.settings.tone)));
+}
+
+/** Listens to Rust for the selection window. Call once, before the first render. */
+export function startSelectionBridge() {
+  const win = getCurrentWebviewWindow();
+  win.listen<SelectionView>("selection:show", (e) =>
+    selectionStore.set((s) => {
+      const view = e.payload;
+      const same = s.view?.text === view.text;
+      const rewrite = view.mode === "card" ? (same && s.rewrite) || rewriteOf(view) : null;
+      return { view, rewrite, error: same ? s.error : "", replacing: same && s.replacing };
+    }),
+  );
+  win.listen("selection:hide", () => selectionStore.set({ view: null, rewrite: null, error: "", replacing: false }));
+  win.listen<{ error: string }>("selection:result", (e) =>
+    selectionStore.set((s) => ({ ...s, replacing: false, error: e.payload.error })),
+  );
+}
+
+export function expandSelection() {
+  void invoke("expand_selection");
+}
+
+export function closeSelection() {
+  void invoke("close_selection");
+}
+
+export function replaceSelection(text: string) {
+  selectionStore.set((s) => ({ ...s, replacing: true, error: "" }));
+  void invoke("replace_selection", { text });
+}
+
+export const useSelection = () => useStore(selectionStore);

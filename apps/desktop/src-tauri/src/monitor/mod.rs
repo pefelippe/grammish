@@ -57,6 +57,18 @@ pub struct Layout {
     pub marks: Vec<(u32, Vec<Rect>)>,
 }
 
+/// Text the user selected in another app's field, and where it is on screen.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Selection {
+    pub app: String,
+    pub text: String,
+    /// One rectangle per line, in physical pixels.
+    pub rects: Vec<Rect>,
+}
+
+/// Longest selection offered for review, in characters.
+pub const MAX_SELECTION_CHARS: usize = 4000;
+
 pub trait TextMonitor {
     /// Reads the focused, editable, non-password text field of another app.
     /// Returns None when there is nothing to check (no field, password field,
@@ -71,6 +83,17 @@ pub trait TextMonitor {
     /// Replaces the mark's words with `replacement` in the focused field,
     /// only if the field still holds `text` and the words are where expected.
     fn apply(&self, _text: &str, _mark: &Mark, _replacement: &str) -> Result<(), String> {
+        Err("Not supported on this system.".into())
+    }
+
+    /// The selected text in the focused, editable field of another app.
+    fn selection(&self) -> Option<Selection> {
+        None
+    }
+
+    /// Types `replacement` over the selection, only if the focused field
+    /// still has exactly `original` selected.
+    fn replace_selection(&self, _original: &str, _replacement: &str) -> Result<(), String> {
         Err("Not supported on this system.".into())
     }
 

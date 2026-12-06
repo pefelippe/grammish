@@ -118,7 +118,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion])
+        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion, overlay::expand_selection, overlay::close_selection, overlay::replace_selection])
         .setup(move |app| {
             let ai = Arc::new(ai::Ai::new(app.handle()));
             app.manage(ai.clone());
