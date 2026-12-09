@@ -84,7 +84,7 @@ export function MeetingSection({ draft, edit }: { draft: Settings; edit: (patch:
   );
 }
 
-function TranscriptionModels({ models }: { models: MeetingModels }) {
+export function TranscriptionModels({ models }: { models: MeetingModels }) {
   const t = useT();
   const p = models.progress;
   const pct = p.total ? Math.floor((p.done / p.total) * 100) : 0;

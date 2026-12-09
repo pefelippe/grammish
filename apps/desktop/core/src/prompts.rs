@@ -26,6 +26,8 @@ fn file(path: &str) -> Option<&'static str> {
         "notes_merge/pack.toml" => include_str!("prompts/notes_merge/pack.toml"),
         "notes_merge/system.md" => include_str!("prompts/notes_merge/system.md"),
         "answer/pack.toml" => include_str!("prompts/answer/pack.toml"),
+        "dictate/pack.toml" => include_str!("prompts/dictate/pack.toml"),
+        "dictate/system.md" => include_str!("prompts/dictate/system.md"),
         "answer/system.md" => include_str!("prompts/answer/system.md"),
         _ => return None,
     })
@@ -243,6 +245,11 @@ pub fn notes_merge() -> &'static Pack {
     P.get_or_init(|| Pack::load("notes_merge"))
 }
 
+pub fn dictate() -> &'static Pack {
+    static P: OnceLock<Pack> = OnceLock::new();
+    P.get_or_init(|| Pack::load("dictate"))
+}
+
 pub fn answer() -> &'static Pack {
     static P: OnceLock<Pack> = OnceLock::new();
     P.get_or_init(|| Pack::load("answer"))
@@ -311,6 +318,8 @@ mod tests {
         assert_eq!(correct().variants.len(), 2);
         assert!(rewrite().schema["properties"]["rewrite"].is_object());
         assert_eq!(explain().variant("small", Lang::PtBr).name, "small");
+        assert!(dictate().schema["properties"]["text"].is_object());
+        assert!(dictate().user(&[("speech", "oi")]).contains("<speech>"));
     }
 
     #[test]

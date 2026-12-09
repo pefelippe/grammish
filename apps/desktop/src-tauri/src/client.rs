@@ -41,6 +41,23 @@ pub struct Settings {
     /// Only the dictionaries check spelling; the AI model is off and unloaded.
     pub spelling_only: bool,
     pub meetings: MeetingSettings,
+    pub dictation: DictationSettings,
+}
+
+/// Dictation (dictation.rs).
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct DictationSettings {
+    /// Hold Ctrl+Shift+Space to dictate. The shortcut is taken only while on.
+    pub enabled: bool,
+    /// "" = the language spoken, "en", "pt-BR".
+    pub write_in: String,
+}
+
+impl Default for DictationSettings {
+    fn default() -> Self {
+        Self { enabled: true, write_in: String::new() }
+    }
 }
 
 /// Meeting notes and captions (meeting/mod.rs).
@@ -88,7 +105,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default(), dictation: DictationSettings::default() }
     }
 }
 
@@ -130,7 +147,7 @@ impl Client {
         if !TONES.contains(&s.tone.as_str()) {
             return Err("Unknown tone.".into());
         }
-        if !["", "en", "pt-BR"].contains(&s.ui_language.as_str()) || !["", "en", "pt-BR"].contains(&s.ai_language.as_str()) {
+        if [&s.ui_language, &s.ai_language, &s.dictation.write_in].iter().any(|l| !["", "en", "pt-BR"].contains(&l.as_str())) {
             return Err("Unknown language.".into());
         }
         s.meetings.vault = s.meetings.vault.trim().to_string();
@@ -148,6 +165,7 @@ impl Client {
         self.write("settings.json", &serde_json::to_string_pretty(&s).unwrap())?;
         *self.settings.lock().unwrap() = s.clone();
         self.ai.apply(&s);
+        crate::dictation::sync_shortcut(app, s.dictation.enabled);
         let _ = app.emit("settings", &s);
         // A problem screen (no key, offline) may be fixed now: check again.
         let _ = app.emit("status", serde_json::json!({ "state": "watching", "message": "" }));

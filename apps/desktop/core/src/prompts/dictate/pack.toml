@@ -1,0 +1,39 @@
+# Pacote de prompt: dictate (o que a pessoa falou, pronto para entrar no campo).
+[pack]
+task = "dictate"
+version = "0.1.0"
+
+user_template = """
+<write_in>{write_in}</write_in>
+<target_tone>{tone}</target_tone>
+<app>{category}</app>
+<words>{words}</words>
+<speech>
+{speech}
+</speech>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["text"],
+  "properties": { "text": { "type": "string" } }
+}'''
+
+[sampling]
+temperature = 0.2
+top_k = 40
+# Saída máxima = tokens da fala × factor + extra.
+max_tokens_factor = 1.6
+max_tokens_extra = 60
+logprobs = false
+
+[budget]
+prefix_max_tokens = 900
+context_max_tokens = 0
+sentence_max_tokens = 3000
+
+[variants.large]
+size = "any"
+language = "any"
+system = "system.md"

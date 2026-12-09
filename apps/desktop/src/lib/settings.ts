@@ -24,6 +24,7 @@ const DEFAULTS: SettingsState = {
     overlay: true,
     spelling_only: false,
     meetings: { enabled: false, auto_start: true, captions: true, vault: "", folder: "Meeting Notes", answers: false, web_search: false, background: "" },
+    dictation: { enabled: true, write_in: "" },
   },
   lang: "en",
 };

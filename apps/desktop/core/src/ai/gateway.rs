@@ -12,7 +12,7 @@ use super::protect::{protect, restore};
 use super::segment::sentences;
 use crate::offsets::{resolve_offsets, truncate, utf16_len};
 use crate::prompts::{self, large_check, Message, Pack, Role};
-use crate::types::{Category, CheckRequest, ExplainRequest, Lang, RawSuggestion, Rewrite, RewriteRequest, Suggestion};
+use crate::types::{Category, CheckRequest, DictateRequest, ExplainRequest, Lang, RawSuggestion, Rewrite, RewriteRequest, Suggestion};
 use serde::Serialize;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -214,6 +214,26 @@ impl Gateway {
             return Err(AiError::BadOutput(format!("the rewrite dropped \"{lost}\"")));
         }
         Ok(out)
+    }
+
+    /// Dictation: the recognizer's text, cleaned up (fillers, self-corrections,
+    /// punctuation) in the tone, and translated when asked. Not held to the
+    /// protected spans: spoken numbers become digits.
+    pub async fn dictate(&self, req: &DictateRequest, cancel: &CancellationToken) -> Result<String, AiError> {
+        let engine = self.engine()?;
+        let pack = prompts::dictate();
+        let speech = truncate(&req.speech);
+        let words = self.words.read().unwrap().join(", ");
+        let lang = crate::lang::detect(speech).unwrap_or(Lang::Auto);
+        let user = pack.user(&[
+            ("write_in", req.write_in.map_or("same", |l| l.as_str())),
+            ("tone", req.tone.as_str()),
+            ("category", Category::from_app(&req.app).as_str()),
+            ("words", &words),
+            ("speech", speech),
+        ]);
+        let v = self.ask(engine.as_ref(), pack, "dictate", lang, user, estimate_tokens(speech), cancel).await?;
+        Ok(v["text"].as_str().unwrap_or_default().trim().to_string())
     }
 
     /// Why a change is right, asked for only when the person opens it.

@@ -3,11 +3,11 @@ import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
 import { DebugPanel } from "../components/DebugPanel";
 import { PersonalSection } from "../components/PersonalSection";
-import { MeetingSection } from "../components/MeetingSection";
+import { MeetingSection, TranscriptionModels } from "../components/MeetingSection";
 import { ModelDownload } from "../components/ModelSetup";
 import { IconClose, IconDone } from "../components/icons";
 import { gb, size, startDownload, useLocal } from "../lib/local";
-import { refreshMeetingModels } from "../lib/meeting";
+import { refreshMeetingModels, useMeetingModels } from "../lib/meeting";
 import { useT } from "../i18n";
 import { commands, modelsFor, type Result } from "../lib/commands";
 import { parseKeyPaste, plainKeyFor } from "../lib/keys";
@@ -148,6 +148,8 @@ function WritingFields({ draft, edit }: FieldsProps) {
         <p className="notice muted-notice">{t.fixesStayInText}</p>
       </section>
 
+      <DictationFields draft={draft} edit={edit} />
+
       <fieldset>
         <legend className="eyebrow">{t.tone}</legend>
         <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
@@ -170,6 +172,39 @@ function WritingFields({ draft, edit }: FieldsProps) {
         </label>
       </div>
     </>
+  );
+}
+
+/** Dictation: on or off, the language it writes in, and the speech model it needs. */
+function DictationFields({ draft, edit }: FieldsProps) {
+  const t = useT();
+  const models = useMeetingModels();
+  const d = draft.dictation;
+  const set = (patch: Partial<Settings["dictation"]>) => edit({ dictation: { ...d, ...patch } });
+  return (
+    <section className="section" aria-label={t.dictation}>
+      <span className="eyebrow">{t.dictation}</span>
+      <div className="card group">
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.dictationLabel}</span>
+            <span className="hint block">{t.dictationHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />
+        </label>
+        {d.enabled && (
+          <label className="field pad">
+            <span className="field-label">{t.dictationWriteIn}</span>
+            <select className="input" value={d.write_in} onChange={(e) => set({ write_in: e.target.value as Settings["dictation"]["write_in"] })}>
+              <option value="">{t.dictationSameLanguage}</option>
+              <option value="en">{t.langName.en}</option>
+              <option value="pt-BR">{t.langName["pt-BR"]}</option>
+            </select>
+          </label>
+        )}
+      </div>
+      {d.enabled && models && (models.live || models.notes ? <p className="saved-note"><IconDone /> {t.dictationReady}</p> : <TranscriptionModels models={models} />)}
+    </section>
   );
 }
 

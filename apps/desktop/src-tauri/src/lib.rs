@@ -1,6 +1,7 @@
 mod ai;
 mod checker;
 mod client;
+mod dictation;
 mod meeting;
 mod models;
 mod monitor;
@@ -102,12 +103,20 @@ pub fn run() {
     let paused = Paused::default();
     let kill_switch = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG);
     let pressed = kill_switch.clone();
+    let dictate = dictation::shortcut();
+    let dictation = Arc::new(dictation::Dictation::default());
+    let dictation_keys = dictation.clone();
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
                     if shortcut == &pressed && event.state() == ShortcutState::Pressed {
                         toggle_pause(app);
+                    } else if shortcut == &dictate {
+                        match event.state() {
+                            ShortcutState::Pressed => dictation_keys.pressed(app),
+                            ShortcutState::Released => dictation_keys.released(app),
+                        }
                     }
                 })
                 .build(),
@@ -116,6 +125,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(paused.clone())
+        .manage(dictation)
         // Closing the panel hides it: Grammish keeps checking from the tray.
         // The captions window too: the meeting goes on.
         .on_window_event(|window, event| {
@@ -144,6 +154,10 @@ pub fn run() {
             if let Err(e) = overlay::create_windows(app.handle()) {
                 eprintln!("overlay windows: {e}");
             }
+            if let Err(e) = dictation::create_window(app.handle()) {
+                eprintln!("dictation window: {e}");
+            }
+            dictation::sync_shortcut(app.handle(), client.settings().dictation.enabled);
             let overlay = checker::start(app.handle().clone(), paused, client);
             app.manage(overlay);
             Ok(())

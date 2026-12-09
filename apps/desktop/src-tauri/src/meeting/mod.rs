@@ -4,7 +4,7 @@
 //! grammish_core::meeting; this module wires it to the sound card, the
 //! windows and the settings.
 
-mod capture;
+pub(crate) mod capture;
 mod detect;
 
 use crate::client::Client;
@@ -206,6 +206,29 @@ impl Meetings {
             let _ = s.ensure_started(); // load now, not on the first phrase
         }
         s
+    }
+
+    /// Whether a speech model is downloaded, for dictation.
+    pub fn speech_ready(&self) -> bool {
+        self.binary.exists() && (download::is_present(&self.models_dir, &WHISPER_NOTES) || download::is_present(&self.models_dir, &WHISPER_LIVE))
+    }
+
+    /// The speech model for dictation, loaded: the notes model, which is more
+    /// accurate, else the live one. Blocks while it loads.
+    pub fn dictation_server(&self) -> Option<Arc<WhisperServer>> {
+        self.server(&self.notes, &WHISPER_NOTES, catalog::threads()).or_else(|| self.server(&self.live, &WHISPER_LIVE, catalog::threads()))
+    }
+
+    /// The words to spell right, for the speech model.
+    pub fn vocabulary(&self) -> String {
+        self.client().ai().store.as_ref().map(|st| st.words()).unwrap_or_default().join(", ").chars().take(300).collect()
+    }
+
+    /// Frees the speech models' memory after dictation, unless a call uses them.
+    pub fn unload_if_idle(&self) {
+        if !self.status().active {
+            self.unload();
+        }
     }
 
     /// Frees the transcription models' memory.

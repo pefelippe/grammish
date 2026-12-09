@@ -101,6 +101,18 @@ pub trait TextMonitor {
     fn cursor(&self) -> Option<(i32, i32)> {
         None
     }
+
+    /// An id for the focused field of another app, if it takes typing.
+    /// Dictation remembers it when the key goes down and types there later.
+    fn focus_id(&self) -> Option<Vec<i32>> {
+        None
+    }
+
+    /// Types `text` at the caret, only if the field `focus_id` returned still
+    /// has the focus.
+    fn type_at_caret(&self, _focus: &[i32], _text: &str) -> Result<(), String> {
+        Err("Dictation doesn't work on this system yet.".into())
+    }
 }
 
 /// How many times `needle` occurs in `text` before the UTF-16 offset

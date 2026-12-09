@@ -49,6 +49,10 @@ pub enum Msg {
     CloseSelection,
     /// Type this over the selection.
     ReplaceSelection(String),
+    /// Dictation: the id of the focused field, if it takes typing.
+    FocusId(Sender<Option<Vec<i32>>>),
+    /// Dictation: type at the caret of that field, if it still has the focus.
+    TypeAtCaret { focus: Vec<i32>, text: String, done: Sender<Result<(), String>> },
 }
 
 /// Sends to the overlay on the monitor thread. Managed state for the commands.
@@ -254,6 +258,14 @@ impl Overlay {
             Msg::CloseSelection => {
                 self.declined = self.selected.as_ref().map(|s| s.sel.text.clone());
                 self.close_selection();
+            }
+            Msg::FocusId(reply) => {
+                let _ = reply.send(mon.focus_id());
+            }
+            Msg::TypeAtCaret { focus, text, done } => {
+                let result = mon.type_at_caret(&focus, &text);
+                self.audit("dictation", "", &text, match &result { Ok(()) => "applied dictation".into(), Err(e) => format!("refused: {e}") });
+                let _ = done.send(result);
             }
             Msg::ReplaceSelection(replacement) => {
                 let Some(selected) = &self.selected else { return };

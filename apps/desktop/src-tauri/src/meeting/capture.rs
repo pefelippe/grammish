@@ -26,9 +26,19 @@ pub struct Capture {
 
 impl Capture {
     pub fn start(tx: Sender<Chunk>) -> Capture {
+        Self::of(&[Speaker::Me, Speaker::Others], tx)
+    }
+
+    /// Only the microphone: for dictation.
+    pub fn mic(tx: Sender<Chunk>) -> Capture {
+        Self::of(&[Speaker::Me], tx)
+    }
+
+    fn of(speakers: &[Speaker], tx: Sender<Chunk>) -> Capture {
         let stop = Arc::new(AtomicBool::new(false));
-        let threads = [Speaker::Me, Speaker::Others]
-            .into_iter()
+        let threads = speakers
+            .iter()
+            .copied()
             .map(|speaker| {
                 let (tx, stop) = (tx.clone(), stop.clone());
                 std::thread::Builder::new().name(format!("capture-{speaker:?}")).spawn(move || run(speaker, tx, stop)).expect("capture thread")

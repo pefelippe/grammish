@@ -229,6 +229,23 @@ impl UiaMonitor {
     }
 }
 
+impl UiaMonitor {
+    unsafe fn focus_id_inner(&self) -> windows::core::Result<Option<Vec<i32>>> {
+        let Some((el, _, _)) = self.editable_focus()? else {
+            return Ok(None);
+        };
+        runtime_id(&el).map(Some)
+    }
+
+    unsafe fn type_at_caret_inner(&self, focus: &[i32], text: &str) -> Result<(), String> {
+        let el = self.uia.GetFocusedElement().map_err(|e| e.to_string())?;
+        if runtime_id(&el).map_err(|e| e.to_string())? != focus {
+            return Err("The focus moved to another field, so nothing was typed.".into());
+        }
+        type_over_selection(text)
+    }
+}
+
 impl TextMonitor for UiaMonitor {
     fn snapshot(&self) -> Option<FieldSnapshot> {
         unsafe { self.read().ok().flatten() }
@@ -255,6 +272,30 @@ impl TextMonitor for UiaMonitor {
         unsafe { GetCursorPos(&mut p).ok()? };
         Some((p.x, p.y))
     }
+
+    fn focus_id(&self) -> Option<Vec<i32>> {
+        unsafe { self.focus_id_inner().ok().flatten() }
+    }
+
+    fn type_at_caret(&self, focus: &[i32], text: &str) -> Result<(), String> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        unsafe { self.type_at_caret_inner(focus, text) }
+    }
+}
+
+/// UI Automation's id for an element, stable while it exists.
+unsafe fn runtime_id(el: &IUIAutomationElement) -> windows::core::Result<Vec<i32>> {
+    let sa: *mut SAFEARRAY = el.GetRuntimeId()?;
+    if sa.is_null() {
+        return Ok(Vec::new());
+    }
+    let n = (*sa).rgsabound[0].cElements as usize;
+    let data = (*sa).pvData as *const i32;
+    let out = if data.is_null() { Vec::new() } else { std::slice::from_raw_parts(data, n).to_vec() };
+    let _ = SafeArrayDestroy(sa);
+    Ok(out)
 }
 
 fn to_rect(r: RECT) -> Rect {

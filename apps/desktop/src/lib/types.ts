@@ -63,6 +63,13 @@ export interface Settings {
   overlay: boolean; // suggestions over the text
   spelling_only: boolean; // dictionaries only, the AI model off
   meetings: MeetingSettings;
+  dictation: DictationSettings;
+}
+
+/** Hold Ctrl+Shift+Space, speak, let go (src-tauri/src/dictation.rs). */
+export interface DictationSettings {
+  enabled: boolean;
+  write_in: "" | "en" | "pt-BR"; // "" = the language spoken
 }
 
 /** Meeting notes and captions (src-tauri/src/meeting/mod.rs). */

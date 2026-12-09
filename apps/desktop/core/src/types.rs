@@ -176,6 +176,16 @@ pub struct Rewrite {
     pub summary: String,
 }
 
+/// What the person said, to clean up and type where the cursor is.
+#[derive(Clone, Debug)]
+pub struct DictateRequest {
+    pub speech: String,
+    pub app: String,
+    pub tone: Tone,
+    /// Write in this language; None = the language spoken.
+    pub write_in: Option<Lang>,
+}
+
 #[derive(Clone, Debug)]
 pub struct ExplainRequest {
     pub original: String,

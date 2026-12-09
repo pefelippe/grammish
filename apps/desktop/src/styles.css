@@ -396,3 +396,24 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 .sel-dir { margin: 0; font-size: 12px; color: var(--muted); }
 .sel-actions .spacer { flex: 1; }
 .link-btn.soft { color: var(--ink-soft); font-size: 12px; }
+
+/* Dictation: the pill at the bottom of the screen. */
+.hud-wrap { position: fixed; inset: 0; display: grid; place-items: center; }
+.hud { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 14px; border-radius: 999px; background: rgba(22, 24, 29, 0.92); color: #fff; box-shadow: 0 10px 28px rgba(22, 24, 29, 0.35); white-space: nowrap; }
+.hud-text { font-size: 13px; font-weight: 500; }
+.hud-time { font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 12px; color: rgba(255, 255, 255, 0.65); }
+.hud-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.hud-dot.rec { background: #ff5a5a; box-shadow: 0 0 0 4px rgba(255, 90, 90, 0.25); animation: hud-pulse 1.2s ease-in-out infinite; }
+.hud-dot.warn { background: #f5a524; }
+.hud-bars { display: flex; align-items: center; gap: 3px; height: 18px; }
+.hud-bars i { width: 3px; height: 6px; border-radius: 2px; background: #fff; animation: hud-bar 0.9s ease-in-out infinite; }
+.hud-bars i:nth-child(2) { animation-delay: 0.15s; }
+.hud-bars i:nth-child(3) { animation-delay: 0.3s; }
+.hud-bars i:nth-child(4) { animation-delay: 0.45s; }
+.hud-bars i:nth-child(5) { animation-delay: 0.6s; }
+.hud-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; box-sizing: border-box; animation: hud-spin 0.8s linear infinite; }
+@keyframes hud-bar { 0%, 100% { height: 5px; } 50% { height: 18px; } }
+@keyframes hud-pulse { 0%, 100% { box-shadow: 0 0 0 3px rgba(255, 90, 90, 0.25); } 50% { box-shadow: 0 0 0 6px rgba(255, 90, 90, 0.1); } }
+@keyframes hud-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .hud-bars i, .hud-dot.rec, .hud-spin { animation: none; } .hud-bars i { height: 10px; } }
+.card.group .field.pad { padding: 12px 14px; border-top: 1px solid var(--track); margin: 0; }
