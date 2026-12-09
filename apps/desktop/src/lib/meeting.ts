@@ -7,7 +7,7 @@ import type { Caption, DownloadProgress, MeetingAnswer, MeetingModels, MeetingSt
 // The panel follows the status and the model download; the captions window
 // follows the captions and the suggested answers.
 
-const IDLE: MeetingStatus = { active: false, app: "", name: "", title: "", started_at: 0, manual: false, writing: false, last_note: "", last_error: "" };
+const IDLE: MeetingStatus = { active: false, app: "", name: "", title: "", started_at: 0, manual: false, writing: false, last_note: "", last_error: "", participants: [], other: "" };
 
 export const meetingStore = createStore<MeetingStatus>(IDLE);
 export const meetingModelsStore = createStore<MeetingModels | null>(null);

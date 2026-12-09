@@ -94,6 +94,8 @@ export interface MeetingStatus {
   writing: boolean;
   last_note: string;
   last_error: string;
+  participants: string[]; // the others on the call, when the call app says (Discord)
+  other: string; // the only other person, when certain
 }
 
 export interface Vault {

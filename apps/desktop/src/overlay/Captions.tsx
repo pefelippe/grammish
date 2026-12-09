@@ -47,13 +47,16 @@ export function Captions() {
         <button className="cc-btn stop" onClick={() => void commands.meetingToggle()}>{t.ccStop}</button>
         <button className="cc-icon" onClick={() => void commands.meetingHideCaptions()} aria-label={t.ccHide}>–</button>
       </div>
+      {meetings.captions && meeting.participants.length > 0 && (
+        <p className="cc-people" data-tauri-drag-region>{t.ccOnCall(people(meeting.participants))}</p>
+      )}
       {meetings.captions && (
         <div className="cc-lines" aria-live="polite">
           {problem && lines.length === 0 && <p className="cc-line muted">{problem === "loading" ? t.ccLoading : problem}</p>}
           {!problem && lines.length === 0 && <p className="cc-line muted">{t.ccListening}</p>}
           {lines.map((l) => (
             <p key={l.id} className={`cc-line ${l.final ? "" : "partial"}`}>
-              <span className={`cc-who ${l.speaker}`}>{l.speaker === "me" ? t.ccMe : t.ccOthers}</span>
+              <span className={`cc-who ${l.speaker}${l.speaker !== "me" && meeting.other ? " named" : ""}`}>{l.speaker === "me" ? t.ccMe : meeting.other || t.ccOthers}</span>
               {l.text}
             </p>
           ))}
@@ -61,6 +64,12 @@ export function Captions() {
       )}
     </div>
   );
+}
+
+/** "ana, bruno, carla +2": the first three names, then how many more. */
+function people(names: string[]): string {
+  const shown = names.slice(0, 3).join(", ");
+  return names.length > 3 ? `${shown} +${names.length - 3}` : shown;
 }
 
 function useNow(): number {

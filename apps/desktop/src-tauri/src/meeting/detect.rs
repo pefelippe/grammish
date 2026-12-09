@@ -79,6 +79,9 @@ fn clean_title(t: &str) -> String {
     t
 }
 
+#[cfg(windows)]
+pub use imp::process_name;
+
 /// The call going on now, if any.
 pub fn current_call() -> Option<Call> {
     imp::current_call()
@@ -162,7 +165,7 @@ mod imp {
         out
     }
 
-    fn process_name(pid: u32) -> String {
+    pub fn process_name(pid: u32) -> String {
         unsafe {
             let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return String::new() };
             let mut buf = [0u16; MAX_PATH as usize];

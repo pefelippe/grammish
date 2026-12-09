@@ -6,6 +6,7 @@
 
 pub(crate) mod capture;
 mod detect;
+mod participants;
 
 use crate::client::Client;
 use detect::Call;
@@ -27,6 +28,8 @@ use tokio_util::sync::CancellationToken;
 const CAPTIONS: &str = "captions";
 /// Polls for a call this often.
 const POLL: Duration = Duration::from_secs(2);
+/// How often the people on the call are read again.
+const PEOPLE_EVERY: Duration = Duration::from_secs(10);
 /// A call must be seen this many polls in a row before recording starts.
 const SEEN_TO_START: u32 = 2;
 /// The meeting ends after the call app stops using the microphone this long.
@@ -48,6 +51,10 @@ pub struct MeetingStatus {
     pub writing: bool,
     pub last_note: String,
     pub last_error: String,
+    /// The others on the call, when the call app says (Discord for now).
+    pub participants: Vec<String>,
+    /// The only other person, when that is certain: their lines carry the name.
+    pub other: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -308,6 +315,8 @@ impl Meetings {
         self.set_status(|st| {
             st.active = false;
             st.writing = true;
+            st.participants.clear();
+            st.other.clear();
         });
         hide_captions(&self.app);
         let journal = a.session.stop(duration).await;
@@ -420,6 +429,7 @@ impl Meetings {
             let mut seen = 0u32;
             let mut gone_since: Option<Instant> = None;
             let mut last_retry = Instant::now();
+            let mut people_at = Instant::now() - PEOPLE_EVERY;
             loop {
                 tokio::time::sleep(POLL).await;
                 let client = me.client();
@@ -434,6 +444,25 @@ impl Meetings {
                     let g = me.active.lock().await;
                     (g.is_some(), g.as_ref().is_some_and(|a| a.manual), g.as_ref().map(|a| a.call.app.clone()).unwrap_or_default())
                 };
+                if active && people_at.elapsed() >= PEOPLE_EVERY {
+                    people_at = Instant::now();
+                    let app = active_app.clone();
+                    let people = tauri::async_runtime::spawn_blocking(move || participants::read(&app)).await.ok().flatten();
+                    let (names, other) = match people {
+                        Some(p) => {
+                            let other = if p.without_me && p.others.len() == 1 { p.others[0].clone() } else { String::new() };
+                            (p.others, other)
+                        }
+                        None => (Vec::new(), String::new()),
+                    };
+                    let st = me.status();
+                    if st.participants != names || st.other != other {
+                        me.set_status(|st| {
+                            st.participants = names;
+                            st.other = other;
+                        });
+                    }
+                }
                 if active {
                     let off = !s.meetings.enabled || paused || client.ai().is_off_in(&active_app);
                     let present = call.is_some() || manual;
