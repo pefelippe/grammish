@@ -1,7 +1,10 @@
-//! Is a call going on? On Windows, the privacy settings record which apps
-//! are using the microphone right now (the CapabilityAccessManager consent
-//! store in the registry: an app in use has a start time and no stop time).
-//! A call app on that list, or a browser with a meeting tab open, is a call.
+//! Is a call going on? On Windows, two sources say which apps are using the
+//! microphone right now: the audio sessions open on every microphone (what
+//! the sound mixer sees), and the privacy settings' record in the registry
+//! (the CapabilityAccessManager consent store: an app in use has a start time
+//! and no stop time). Newer Windows 11 builds stopped updating that registry
+//! record, so the audio sessions come first. A call app on the list, or a
+//! browser with a meeting tab open, is a call.
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Call {
@@ -197,8 +200,54 @@ mod imp {
         out
     }
 
+    /// The programs recording from any microphone now, from the audio
+    /// sessions. Needs no rights and works on every Windows version.
+    fn capture_users() -> Vec<String> {
+        use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
+        unsafe {
+            let init = CoInitializeEx(None, COINIT_MULTITHREADED);
+            let out = capture_sessions().unwrap_or_default();
+            if init.is_ok() {
+                CoUninitialize();
+            }
+            out
+        }
+    }
+
+    unsafe fn capture_sessions() -> windows::core::Result<Vec<String>> {
+        use windows::core::Interface;
+        use windows::Win32::Media::Audio::{eCapture, AudioSessionStateActive, IAudioSessionControl2, IAudioSessionManager2, IMMDeviceEnumerator, MMDeviceEnumerator, DEVICE_STATE_ACTIVE};
+        use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let list = devices.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE)?;
+        let mut out: Vec<String> = Vec::new();
+        for i in 0..list.GetCount()? {
+            let Ok(device) = list.Item(i) else { continue };
+            let Ok(manager) = device.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) else { continue };
+            let Ok(sessions) = manager.GetSessionEnumerator() else { continue };
+            for j in 0..sessions.GetCount().unwrap_or(0) {
+                let Ok(session) = sessions.GetSession(j) else { continue };
+                if session.GetState().ok() != Some(AudioSessionStateActive) {
+                    continue;
+                }
+                let Ok(session) = session.cast::<IAudioSessionControl2>() else { continue };
+                let pid = session.GetProcessId().unwrap_or(0);
+                let name = if pid == 0 { String::new() } else { process_name(pid) };
+                if !name.is_empty() && !out.contains(&name) {
+                    out.push(name);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub fn current_call() -> Option<Call> {
-        let users = mic_users();
+        let mut users = capture_users();
+        for u in mic_users() {
+            if !users.contains(&u) {
+                users.push(u);
+            }
+        }
         if users.is_empty() {
             return None;
         }
