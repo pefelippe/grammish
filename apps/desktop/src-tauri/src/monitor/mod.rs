@@ -102,9 +102,10 @@ pub trait TextMonitor {
         None
     }
 
-    /// An id for the focused field of another app, if it takes typing.
-    /// Dictation remembers it when the key goes down and types there later.
-    fn focus_id(&self) -> Option<Vec<i32>> {
+    /// An id for the focused field of another app, if it takes typing, and
+    /// the app's process name. Dictation remembers it when the key goes down
+    /// and types there later.
+    fn focus_id(&self) -> Option<(Vec<i32>, String)> {
         None
     }
 

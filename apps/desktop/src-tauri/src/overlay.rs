@@ -49,8 +49,8 @@ pub enum Msg {
     CloseSelection,
     /// Type this over the selection.
     ReplaceSelection(String),
-    /// Dictation: the id of the focused field, if it takes typing.
-    FocusId(Sender<Option<Vec<i32>>>),
+    /// Dictation: the id of the focused field, if it takes typing, and its app.
+    FocusId(Sender<Option<(Vec<i32>, String)>>),
     /// Dictation: type at the caret of that field, if it still has the focus.
     TypeAtCaret { focus: Vec<i32>, text: String, done: Sender<Result<(), String>> },
 }

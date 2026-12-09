@@ -257,6 +257,8 @@ impl Meetings {
         }
         let client = self.client();
         let s = client.settings();
+        // Dictation may have loaded a model with other threads: start fresh.
+        self.unload();
         let live = self.server(&self.live, &WHISPER_LIVE, catalog::threads()).ok_or("The transcription model isn't downloaded yet. Open Settings → Meetings.")?;
         let notes = self.server(&self.notes, &WHISPER_NOTES, NOTES_THREADS);
         let vocabulary: String = client.ai().store.as_ref().map(|st| st.words()).unwrap_or_default().join(", ").chars().take(300).collect();
@@ -398,6 +400,8 @@ impl Meetings {
             };
             *me.progress.lock().unwrap() = p.clone();
             let _ = me.app.emit("meeting:progress", p);
+            // Dictation can take its shortcut now.
+            crate::dictation::sync_shortcut(&me.app, me.client().settings().dictation.enabled);
         });
     }
 

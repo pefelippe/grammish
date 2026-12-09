@@ -230,11 +230,11 @@ impl UiaMonitor {
 }
 
 impl UiaMonitor {
-    unsafe fn focus_id_inner(&self) -> windows::core::Result<Option<Vec<i32>>> {
-        let Some((el, _, _)) = self.editable_focus()? else {
+    unsafe fn focus_id_inner(&self) -> windows::core::Result<Option<(Vec<i32>, String)>> {
+        let Some((el, pid, _)) = self.editable_focus()? else {
             return Ok(None);
         };
-        runtime_id(&el).map(Some)
+        Ok(Some((runtime_id(&el)?, process_name(pid as u32))))
     }
 
     unsafe fn type_at_caret_inner(&self, focus: &[i32], text: &str) -> Result<(), String> {
@@ -273,7 +273,7 @@ impl TextMonitor for UiaMonitor {
         Some((p.x, p.y))
     }
 
-    fn focus_id(&self) -> Option<Vec<i32>> {
+    fn focus_id(&self) -> Option<(Vec<i32>, String)> {
         unsafe { self.focus_id_inner().ok().flatten() }
     }
 

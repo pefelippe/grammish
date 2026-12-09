@@ -181,6 +181,15 @@ function DictationFields({ draft, edit }: FieldsProps) {
   const models = useMeetingModels();
   const d = draft.dictation;
   const set = (patch: Partial<Settings["dictation"]>) => edit({ dictation: { ...d, ...patch } });
+  // Typing at the caret is built on Windows UI Automation only, for now.
+  if (!navigator.userAgent.includes("Windows")) {
+    return (
+      <section className="section" aria-label={t.dictation}>
+        <span className="eyebrow">{t.dictation}</span>
+        <p className="notice muted-notice">{t.dictationWindowsOnly}</p>
+      </section>
+    );
+  }
   return (
     <section className="section" aria-label={t.dictation}>
       <span className="eyebrow">{t.dictation}</span>

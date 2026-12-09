@@ -48,6 +48,7 @@ struct Recording {
     samples: Arc<Mutex<Vec<f32>>>,
     collector: std::thread::JoinHandle<()>,
     focus: Vec<i32>,
+    app: String,
     id: u64,
 }
 
@@ -78,9 +79,8 @@ struct HudState {
 impl Dictation {
     /// The shortcut went down. Never blocks the caller's thread.
     pub fn pressed(self: &Arc<Self>, app: &AppHandle) {
-        if self.held.swap(true, Ordering::SeqCst) {
-            return; // key repeat
-        }
+        // Key repeats land here too: start() ignores a press while recording.
+        self.held.store(true, Ordering::SeqCst);
         let (this, app) = (self.clone(), app.clone());
         std::thread::spawn(move || this.start(&app));
     }
@@ -108,17 +108,7 @@ impl Dictation {
         if !meetings.speech_ready() {
             return self.fail(app, id, "no_model", "");
         }
-        // The field that gets the text, asked of the thread that owns UI Automation.
-        let (tx, rx) = mpsc::channel();
-        app.state::<OverlayTx>().send(Msg::FocusId(tx));
-        let Some(focus) = rx.recv_timeout(Duration::from_millis(600)).ok().flatten() else {
-            return self.fail(app, id, "no_field", "");
-        };
-        // Load the speech model while the person speaks.
-        std::thread::spawn(move || {
-            meetings.dictation_server();
-        });
-
+        // Record first: people start talking as they press.
         let (tx, rx) = mpsc::channel();
         let capture = Capture::mic(tx);
         let samples = Arc::new(Mutex::new(Vec::new()));
@@ -131,13 +121,27 @@ impl Dictation {
                 }
             })
         };
-        *self.recording.lock().unwrap() = Some(Recording { capture, samples, collector, focus, id });
+        // The field that gets the text, asked of the thread that owns UI Automation.
+        let (tx, rx) = mpsc::channel();
+        app.state::<OverlayTx>().send(Msg::FocusId(tx));
+        let Some((focus, field_app)) = rx.recv_timeout(Duration::from_millis(600)).ok().flatten() else {
+            drop(capture);
+            let _ = collector.join();
+            return self.fail(app, id, "no_field", "");
+        };
+        // Load the speech model while the person speaks.
+        std::thread::spawn(move || {
+            meetings.dictation_server();
+        });
+        *self.recording.lock().unwrap() = Some(Recording { capture, samples, collector, focus, app: field_app, id });
         show(app, HudState { state: "listening", code: "", message: String::new() });
 
         let (this, app2) = (self.clone(), app.clone());
         std::thread::spawn(move || {
             std::thread::sleep(MAX_RECORDING);
             if this.recording.lock().unwrap().as_ref().is_some_and(|r| r.id == id) {
+                // The key-up was lost: don't wait for it on the next press either.
+                this.held.store(false, Ordering::SeqCst);
                 this.finish(&app2);
             }
         });
@@ -154,7 +158,7 @@ impl Dictation {
         drop(rec.capture);
         let _ = rec.collector.join();
         let samples = std::mem::take(&mut *rec.samples.lock().unwrap());
-        let (id, focus) = (rec.id, rec.focus);
+        let (id, focus, field_app) = (rec.id, rec.focus, rec.app);
         if samples.len() < MIN_SAMPLES || rms(&samples) < SILENCE_RMS {
             return self.fail(app, id, "silence", "");
         }
@@ -162,7 +166,7 @@ impl Dictation {
         show(app, HudState { state: "writing", code: "", message: String::new() });
         let (this, app) = (self.clone(), app.clone());
         tauri::async_runtime::spawn(async move {
-            let outcome = write(&app, samples, focus).await;
+            let outcome = write(&app, samples, focus, field_app).await;
             this.busy.store(false, Ordering::SeqCst);
             match outcome {
                 Ok(()) => show(&app, HudState { state: "hidden", code: "", message: String::new() }),
@@ -195,7 +199,7 @@ impl Dictation {
 }
 
 /// Transcribes, cleans up and types. The error is a HUD code and a detail.
-async fn write(app: &AppHandle, samples: Vec<f32>, focus: Vec<i32>) -> Result<(), (&'static str, String)> {
+async fn write(app: &AppHandle, samples: Vec<f32>, focus: Vec<i32>, field_app: String) -> Result<(), (&'static str, String)> {
     let meetings = app.state::<Arc<Meetings>>().inner().clone();
     let client = app.state::<Client>().inner().clone();
     let settings = client.settings();
@@ -212,7 +216,7 @@ async fn write(app: &AppHandle, samples: Vec<f32>, focus: Vec<i32>) -> Result<()
     let text = if settings.spelling_only {
         speech
     } else {
-        let req = DictateRequest { speech: speech.clone(), app: String::new(), tone: Tone::parse(&settings.tone), write_in: write_in(&settings.dictation.write_in) };
+        let req = DictateRequest { speech: speech.clone(), app: field_app, tone: Tone::parse(&settings.tone), write_in: write_in(&settings.dictation.write_in) };
         match client.gateway().dictate(&req, &CancellationToken::new()).await {
             Ok(t) if t.is_empty() => return Err(("silence", String::new())),
             Ok(t) => t,
@@ -287,13 +291,15 @@ pub fn create_window(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Takes the shortcut only while dictation is on, so it stays free for other
-/// apps otherwise.
+/// Takes the shortcut only while dictation is on and can work (Windows, a
+/// speech model downloaded), so it stays free for other apps otherwise.
 pub fn sync_shortcut(app: &AppHandle, enabled: bool) {
+    let ready = app.try_state::<Arc<Meetings>>().is_some_and(|m| m.speech_ready());
+    let want = cfg!(windows) && enabled && ready;
     let gs = app.global_shortcut();
     let sc = shortcut();
     let on = gs.is_registered(sc);
-    let result = match (enabled, on) {
+    let result = match (want, on) {
         (true, false) => gs.register(sc),
         (false, true) => gs.unregister(sc),
         _ => Ok(()),
