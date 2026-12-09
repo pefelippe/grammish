@@ -58,6 +58,18 @@ pub struct ModelsStatus {
     pub downloading: bool,
     pub progress: Progress,
     pub vaults: Vec<Vault>,
+    /// Where the notes go now: the vault in settings, or the one Obsidian has open.
+    pub vault: Option<VaultInfo>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct VaultInfo {
+    pub path: String,
+    pub name: String,
+    /// The folder is there.
+    pub exists: bool,
+    /// Picked by the person, not found in Obsidian's list.
+    pub chosen: bool,
 }
 
 struct Active {
@@ -165,6 +177,12 @@ impl Meetings {
             downloading: self.download.lock().unwrap().is_some(),
             progress: self.progress.lock().unwrap().clone(),
             vaults: obsidian::config_path().map(|p| obsidian::vaults(&p)).unwrap_or_default(),
+            vault: self.vault(&self.client()).map(|p| VaultInfo {
+                name: p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| p.to_string_lossy().to_string()),
+                exists: p.is_dir(),
+                chosen: !self.client().settings().meetings.vault.trim().is_empty(),
+                path: p.to_string_lossy().to_string(),
+            }),
         }
     }
 
@@ -203,8 +221,8 @@ impl Meetings {
     /// has open.
     fn vault(&self, client: &Client) -> Option<PathBuf> {
         let s = client.settings();
-        if !s.meetings.vault.is_empty() {
-            return Some(PathBuf::from(s.meetings.vault));
+        if !s.meetings.vault.trim().is_empty() {
+            return Some(PathBuf::from(s.meetings.vault.trim()));
         }
         obsidian::config_path().and_then(|p| obsidian::vaults(&p).into_iter().next()).map(|v| PathBuf::from(v.path))
     }
@@ -583,16 +601,52 @@ pub async fn meeting_show_captions(app: AppHandle, m: tauri::State<'_, Arc<Meeti
     Ok(())
 }
 
-/// Opens a note the app wrote, in Obsidian.
-#[tauri::command]
-pub fn meeting_open_note(m: tauri::State<'_, Arc<Meetings>>, path: String) -> Result<(), String> {
-    // Only the note this app wrote last.
-    if m.status().last_note != path || path.is_empty() {
-        return Err("Unknown note.".into());
-    }
+/// `obsidian://open?path=…` for a file or a vault folder.
+fn open_in_obsidian(path: &str) -> Result<(), String> {
     let encoded: String = path
         .bytes()
         .map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect();
     crate::open_in_browser(&format!("obsidian://open?path={encoded}")).map_err(|e| e.to_string())
+}
+
+/// Opens a note in Obsidian: the last one written, or one in the notes folder.
+#[tauri::command]
+pub fn meeting_open_note(m: tauri::State<'_, Arc<Meetings>>, path: String) -> Result<(), String> {
+    let client = m.client();
+    let folder = client.settings().meetings.folder;
+    let known = !path.is_empty() && (m.status().last_note == path || m.vault(&client).is_some_and(|v| obsidian::is_note_in(&v, &folder, std::path::Path::new(&path))));
+    if !known {
+        return Err("Unknown note.".into());
+    }
+    open_in_obsidian(&path)
+}
+
+/// The newest notes in the notes folder, for the panel.
+#[tauri::command]
+pub fn meeting_recent_notes(m: tauri::State<'_, Arc<Meetings>>) -> Vec<obsidian::RecentNote> {
+    let client = m.client();
+    let folder = client.settings().meetings.folder;
+    m.vault(&client).map(|v| obsidian::recent_notes(&v, &folder, 5)).unwrap_or_default()
+}
+
+/// Asks for the vault folder. None when the person cancels.
+#[tauri::command]
+pub async fn meeting_pick_vault(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    let mut picker = app.dialog().file();
+    if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
+        picker = picker.set_directory(home);
+    }
+    if let Some(panel) = app.get_webview_window("main") {
+        picker = picker.set_parent(&panel);
+    }
+    picker.blocking_pick_folder().and_then(|f| f.into_path().ok()).map(|p| p.to_string_lossy().to_string())
+}
+
+/// Opens the vault the notes go to, in Obsidian.
+#[tauri::command]
+pub fn meeting_open_vault(m: tauri::State<'_, Arc<Meetings>>) -> Result<(), String> {
+    let vault = m.vault(&m.client()).ok_or("No vault yet.")?;
+    open_in_obsidian(&vault.to_string_lossy())
 }

@@ -1,94 +1,117 @@
-import { Suspense, use, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
 import { DebugPanel } from "../components/DebugPanel";
 import { PersonalSection } from "../components/PersonalSection";
 import { MeetingSection } from "../components/MeetingSection";
 import { ModelDownload } from "../components/ModelSetup";
-import { gb, useLocal } from "../lib/local";
+import { IconClose, IconDone } from "../components/icons";
+import { gb, size, startDownload, useLocal } from "../lib/local";
+import { refreshMeetingModels } from "../lib/meeting";
 import { useT } from "../i18n";
 import { commands, modelsFor, type Result } from "../lib/commands";
 import { parseKeyPaste, plainKeyFor } from "../lib/keys";
 import { saveSettings, useSettings } from "../lib/settings";
 import { KNOWN_PROVIDERS, providerLabel, type ProvidersResponse, type Settings } from "../lib/types";
 
+export type SettingsTab = "ai" | "writing" | "meetings" | "words" | "about";
+const TABS: SettingsTab[] = ["ai", "writing", "meetings", "words", "about"];
+
+/** Waits this long after the last change before saving, so typing saves once. */
+const SAVE_DELAY_MS = 500;
+
 /**
- * Settings, edited as a draft and saved on "Save". `providers` is the list
+ * Settings, in tabs. Every change is saved on its own, a moment after the
+ * last one; closing saves what is still waiting. `providers` is the list
  * request, started when the screen was opened.
  */
-export function SettingsScreen({ providers, onClose }: { providers: Promise<Result<ProvidersResponse>>; onClose: () => void }) {
+export function SettingsScreen({ providers, tab: firstTab, onClose }: { providers: Promise<Result<ProvidersResponse>>; tab: SettingsTab; onClose: () => void }) {
   const t = useT();
+  const [tab, setTab] = useState<SettingsTab>(firstTab);
   const [draft, setDraft] = useState<Settings>(useSettings().settings);
+  const [state, setState] = useState<"saved" | "saving" | "error">("saved");
   const [error, setError] = useState("");
-  const edit = (patch: Partial<Settings>) => setDraft({ ...draft, ...patch });
+  const pending = useRef<Settings | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  async function save() {
-    setError("");
+  // Functional update: two edits in one event both land.
+  const edit = (patch: Partial<Settings>) =>
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      schedule(next);
+      return next;
+    });
+
+  function schedule(next: Settings) {
+    pending.current = next;
+    setState("saving");
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS);
+  }
+
+  async function flush() {
+    clearTimeout(timer.current);
+    const next = pending.current;
+    if (!next) return true;
+    pending.current = null;
     try {
-      await saveSettings(draft);
-      onClose();
+      await saveSettings(next);
+      refreshMeetingModels();
+      if (!pending.current) setState("saved");
+      setError("");
+      return true;
     } catch (e) {
+      setState("error");
       setError(String(e));
+      return false;
     }
   }
 
+  async function close() {
+    if (await flush()) onClose();
+  }
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
   return (
     <div className="screen overlay" role="dialog" aria-label={t.settings}>
-      <div className="topbar">
+      <header className="settings-head">
         <h1 className="display small">{t.settings}</h1>
-        <button className="btn-ghost" onClick={onClose}>{t.cancel}</button>
-      </div>
+        <button className="icon-btn" onClick={() => void close()} aria-label={t.close} title={t.close}><IconClose /></button>
+      </header>
+      <nav className="tabs" aria-label={t.sections}>
+        {TABS.map((id) => (
+          <button key={id} className={tab === id ? "tab on" : "tab"} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
+            {t.settingsTabs[id]}
+          </button>
+        ))}
+      </nav>
       <div className="body form">
-        <Suspense fallback={<ConnectAi draft={draft} edit={edit} list={null} />}>
-          <LoadedProviderFields providers={providers} draft={draft} edit={edit} />
-        </Suspense>
-
-        <hr className="divider" />
-
-        <label className="switch-row">
-          <span className="grow">
-            <span className="provider-name block">{t.overlayLabel}</span>
-            <span className="hint block">{t.overlayHint}</span>
-          </span>
-          <input type="checkbox" role="switch" className="switch" checked={draft.overlay} onChange={(e) => edit({ overlay: e.target.checked })} />
-        </label>
-
-        <label className="switch-row">
-          <span className="grow">
-            <span className="provider-name block">{t.spellingOnlyLabel}</span>
-            <span className="hint block">{t.spellingOnlyHint}</span>
-          </span>
-          <input type="checkbox" role="switch" className="switch" checked={draft.spelling_only} onChange={(e) => edit({ spelling_only: e.target.checked })} />
-        </label>
-        <fieldset>
-          <legend className="eyebrow">{t.tone}</legend>
-          <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
-        </fieldset>
-
-        <label className="field">
-          <span className="eyebrow">{t.interfaceLanguage}</span>
-          <select className="input" value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
-            <option value="">{t.sameAsComputer}</option>
-            <option value="en">English</option>
-            <option value="pt-BR">Português (Brasil)</option>
-          </select>
-        </label>
-
-        <hr className="divider" />
-        <MeetingSection draft={draft} edit={edit} />
-        <hr className="divider" />
-        <PersonalSection />
-        <hr className="divider" />
-        <Suspense fallback={null}>
-          <UpdatesField />
-        </Suspense>
-        <DebugPanel />
-
-        {error && <p className="error-text">{error}</p>}
+        {tab === "ai" && (
+          <Suspense fallback={<ConnectAi draft={draft} edit={edit} list={null} />}>
+            <LoadedProviderFields providers={providers} draft={draft} edit={edit} />
+          </Suspense>
+        )}
+        {tab === "writing" && <WritingFields draft={draft} edit={edit} />}
+        {tab === "meetings" && <MeetingSection draft={draft} edit={edit} />}
+        {tab === "words" && <PersonalSection />}
+        {tab === "about" && (
+          <>
+            <Suspense fallback={null}>
+              <UpdatesField />
+            </Suspense>
+            <DebugPanel />
+          </>
+        )}
       </div>
       <footer className="bar">
-        <span>{t.savedHere}</span>
-        <button className="btn" onClick={save}>{t.save}</button>
+        {state === "error" ? (
+          <span className="error-text grow">{error}</span>
+        ) : state === "saving" ? (
+          <span>{t.saving}</span>
+        ) : (
+          <span className="saved-note"><IconDone /> {t.savedAuto}</span>
+        )}
       </footer>
     </div>
   );
@@ -99,112 +122,180 @@ interface FieldsProps {
   edit: (patch: Partial<Settings>) => void;
 }
 
+function WritingFields({ draft, edit }: FieldsProps) {
+  const t = useT();
+  return (
+    <>
+      <fieldset>
+        <legend className="eyebrow">{t.tone}</legend>
+        <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
+      </fieldset>
+
+      <div className="card group">
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.overlayLabel}</span>
+            <span className="hint block">{t.overlayHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.overlay} onChange={(e) => edit({ overlay: e.target.checked })} />
+        </label>
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.spellingOnlyLabel}</span>
+            <span className="hint block">{t.spellingOnlyHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.spelling_only} onChange={(e) => edit({ spelling_only: e.target.checked })} />
+        </label>
+      </div>
+
+      <label className="field">
+        <span className="eyebrow">{t.interfaceLanguage}</span>
+        <select className="input" value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
+          <option value="">{t.sameAsComputer}</option>
+          <option value="en">English</option>
+          <option value="pt-BR">Português (Brasil)</option>
+        </select>
+      </label>
+    </>
+  );
+}
+
 function LoadedProviderFields({ providers, ...props }: FieldsProps & { providers: Promise<Result<ProvidersResponse>> }) {
   const res = use(providers);
   return <ConnectAi {...props} list={res.ok ? res.value : null} listError={res.ok ? "" : res.error} />;
 }
 
-type Note = { text: string; ok: boolean } | null;
-
 /**
- * Connect your AI: one field takes a pasted key or .env lines and files the
- * key under its provider; the list below shows each provider's key and which
- * one is in use. Works with `list` null while it loads or when it failed.
+ * Which AI checks the text: the model on this computer or a provider with
+ * the person's key. A provider without a key opens a field for it in its
+ * row, and is used once a key is pasted there. A pasted .env files each key
+ * under its own provider.
  */
 function ConnectAi({ draft, edit, list, listError = "" }: FieldsProps & { list: ProvidersResponse | null; listError?: string }) {
   const t = useT();
-  const [typed, setTyped] = useState("");
-  const [showKey, setShowKey] = useState(false);
-  const [note, setNote] = useState<Note>(listError ? { text: listError, ok: false } : null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const names = Array.from(new Set([...KNOWN_PROVIDERS, ...(list?.providers.map((p) => p.name) ?? [])])).filter((n) => n !== "local");
   const localOn = !draft.provider || draft.provider === "local";
   const modelOf = (name: string) => list?.providers.find((p) => p.name === name)?.default_model ?? t.defaultModel;
 
-  // One edit() per event: edit spreads the draft it closed over, so a second call would undo the first.
-  function take(text: string): boolean {
-    const hit = parseKeyPaste(text);
-    if (!hit) return false;
-    setTyped("");
-    setNote({ text: t.addedKey(providerLabel(hit.provider)), ok: true });
-    edit({ provider: hit.provider, model: hit.provider === draft.provider ? draft.model : "", keys: { ...draft.keys, [hit.provider]: hit.key } });
-    return true;
+  function pick(name: string) {
+    if (draft.keys[name]) {
+      setAdding(null);
+      edit({ provider: name, model: name === draft.provider ? draft.model : "" });
+    } else {
+      setAdding(name);
+    }
   }
 
-  // On Enter or leaving the field. A key we can't place goes to the provider selected below.
-  function settle() {
-    const key = typed.trim();
-    if (!key || take(key)) return;
-    const plain = plainKeyFor(draft.provider, key);
-    if (!plain) {
-      setTyped("");
-      setNote({ text: draft.provider && draft.provider !== "local" ? t.notAKey : t.unknownKey, ok: false });
+  function addKey(name: string, key: string) {
+    setAdding(null);
+    edit({ provider: name, model: name === draft.provider ? draft.model : "", keys: { ...draft.keys, [name]: key } });
+  }
+
+  function removeKey(name: string) {
+    // Saving is automatic, so removing a key asks once more.
+    if (removing !== name) {
+      setRemoving(name);
       return;
     }
-    setTyped("");
-    setNote({ text: t.savedFor(providerLabel(plain.provider)), ok: true });
-    edit({ keys: { ...draft.keys, [plain.provider]: plain.key } });
-  }
-
-  function pick(name: string) {
-    edit({ provider: name, model: name === draft.provider ? draft.model : "" });
-    setNote(draft.keys[name] ? null : { text: t.pasteToUse(providerLabel(name)), ok: false });
+    setRemoving(null);
+    const keys = { ...draft.keys };
+    delete keys[name];
+    edit(draft.provider === name ? { keys, provider: "", model: "" } : { keys });
   }
 
   return (
     <section className="section">
       <div>
-        <h2 className="section-title">{t.connectAi}</h2>
-        <p className="section-body">{t.connectAiBody}</p>
+        <h2 className="section-title">{t.aiTitle}</h2>
+        <p className="section-body">{t.aiBody}</p>
       </div>
-      <div className="row">
-        <input
-          type={showKey ? "text" : "password"} value={typed} aria-label={t.apiKey} placeholder={t.pasteKey}
-          onPaste={(e) => { if (take(e.clipboardData.getData("text"))) e.preventDefault(); }}
-          onChange={(e) => { setTyped(e.target.value); setNote(null); }}
-          onBlur={settle} onKeyDown={(e) => e.key === "Enter" && settle()}
-          spellCheck={false} autoComplete="off" className="input grow mono"
-        />
-        <button className="btn-ghost" onClick={() => setShowKey(!showKey)} aria-label={showKey ? t.hideKey : t.showKey}>{showKey ? t.hide : t.show}</button>
-      </div>
-      {note && <p className={note.ok ? "note-ok" : "hint"}>{note.text}</p>}
+      {listError && <p className="error-text">{listError}</p>}
 
       <div className="provider-list" role="radiogroup" aria-label={t.aiProvider}>
-        <LocalRow on={localOn} model={localOn ? draft.model : ""} onPick={() => { edit({ provider: "", model: "" }); setNote(null); }} onModel={(model) => edit({ model })} />
+        <LocalRow on={localOn} model={localOn ? draft.model : ""} onPick={() => { setAdding(null); edit({ provider: "", model: "" }); }} onModel={(model) => edit({ model })} />
         {names.map((name) => {
           const key = draft.keys[name];
-          const on = draft.provider === name;
-          const model = on && draft.model ? draft.model : modelOf(name);
+          const on = draft.provider === name && !!key;
           return (
-            <div key={name} className="provider-row">
+            <div key={name} className={on ? "provider-row open" : adding === name ? "provider-row open plain" : "provider-row"}>
               <button role="radio" aria-checked={on} className="provider-pick" onClick={() => pick(name)}>
                 <span className={on ? "radio on" : "radio"} />
                 <span className="provider-text">
                   <span className="provider-name">{providerLabel(name)}</span>
-                  <span className={key ? "provider-sub mono" : "provider-sub"}>{key ? t.keyEnding(key.slice(-4), model) : t.noKeyYet}</span>
+                  <span className="provider-sub">{key ? t.keyEndingIn(key.slice(-4)) : t.noKeyYet}</span>
                 </span>
               </button>
-              {on && key && <span className="badge">{t.inUse}</span>}
-              {!key && KNOWN_PROVIDERS.includes(name) && (
-                <button className="link-btn" onClick={() => void commands.openKeyPage(name)}>{t.getKeyLink}</button>
+              {on && <span className="badge">{t.inUse}</span>}
+              {!key && adding !== name && <button className="link-btn" onClick={() => setAdding(name)}>{t.addKey}</button>}
+              {adding === name && <KeyField name={name} known={KNOWN_PROVIDERS.includes(name)} onKey={(k) => addKey(name, k)} onOther={(p, k) => addKey(p, k)} />}
+              {on && adding !== name && (
+                <div className="provider-detail">
+                  <label className="field">
+                    <span className="field-label">{t.model}</span>
+                    <Suspense fallback={<select className="input" disabled><option>{t.loadingModels}</option></select>}>
+                      <ModelSelect
+                        key={`${name}:${key}`}
+                        provider={name} apiKey={key} value={draft.model}
+                        fallback={modelOf(name)} onChange={(model) => edit({ model })}
+                      />
+                    </Suspense>
+                  </label>
+                  <div className="row tight">
+                    <button className="link-btn" onClick={() => setAdding(name)}>{t.changeKey}</button>
+                    <button className={removing === name ? "btn-ghost small danger" : "btn-ghost small"} onClick={() => removeKey(name)}>{removing === name ? t.removeKeySure : t.removeKey}</button>
+                  </div>
+                </div>
               )}
             </div>
           );
         })}
       </div>
-
-      {!localOn && draft.keys[draft.provider] && (
-        <label className="field">
-          <span className="eyebrow">{t.model}</span>
-          <Suspense fallback={<select className="input" disabled><option>{t.loadingModels}</option></select>}>
-            <ModelSelect
-              key={`${draft.provider}:${draft.keys[draft.provider]}`}
-              provider={draft.provider} apiKey={draft.keys[draft.provider]} value={draft.model}
-              fallback={modelOf(draft.provider)} onChange={(model) => edit({ model })}
-            />
-          </Suspense>
-        </label>
-      )}
     </section>
+  );
+}
+
+/** The key field in a provider's row. A key for another provider (or .env lines) goes to that one. */
+function KeyField({ name, known, onKey, onOther }: { name: string; known: boolean; onKey: (key: string) => void; onOther: (provider: string, key: string) => void }) {
+  const t = useT();
+  const [typed, setTyped] = useState("");
+  const [note, setNote] = useState("");
+
+  function take(text: string): boolean {
+    const value = text.trim();
+    if (!value) return false;
+    const hit = parseKeyPaste(value);
+    if (hit) {
+      setTyped("");
+      if (hit.provider === name) onKey(hit.key);
+      else onOther(hit.provider, hit.key);
+      return true;
+    }
+    const plain = plainKeyFor(name, value);
+    if (plain) {
+      setTyped("");
+      onKey(plain.key);
+      return true;
+    }
+    setNote(t.keyNotFor(providerLabel(name)));
+    return false;
+  }
+
+  return (
+    <div className="provider-detail">
+      <div className="row">
+        <input
+          type="password" value={typed} aria-label={t.pasteKeyFor(providerLabel(name))} placeholder={t.pasteKeyFor(providerLabel(name))}
+          onPaste={(e) => { if (take(e.clipboardData.getData("text"))) e.preventDefault(); }}
+          onChange={(e) => { setTyped(e.target.value); setNote(""); }}
+          onKeyDown={(e) => e.key === "Enter" && take(typed)}
+          spellCheck={false} autoComplete="off" autoFocus className="input grow"
+        />
+        {known && <button className="link-btn" onClick={() => void commands.openKeyPage(name)}>{t.getKeyLink}</button>}
+      </div>
+      {note ? <p className="error-text">{note}</p> : <p className="hint">{t.keyStaysHere}</p>}
+    </div>
   );
 }
 
@@ -214,8 +305,9 @@ function LocalRow({ on, model, onPick, onModel }: { on: boolean; model: string; 
   const local = useLocal();
   const id = model || local?.recommended || "";
   const entry = local?.models.find((m) => m.id === id);
+  const canDownload = entry && !entry.downloaded && local && local.downloading === null;
   return (
-    <div className="provider-row local-row">
+    <div className={on ? "provider-row open" : "provider-row"}>
       <button role="radio" aria-checked={on} className="provider-pick" onClick={onPick}>
         <span className={on ? "radio on" : "radio"} />
         <span className="provider-text">
@@ -224,10 +316,11 @@ function LocalRow({ on, model, onPick, onModel }: { on: boolean; model: string; 
         </span>
       </button>
       {on && entry?.downloaded && <span className="badge">{t.inUse}</span>}
+      {!on && canDownload && <button className="btn-tint small" onClick={() => void startDownload(entry.id)}>{t.downloadSize(size(entry.bytes))}</button>}
       {on && local && (
-        <div className="local-detail">
+        <div className="provider-detail">
           <label className="field">
-            <span className="eyebrow">{t.localModel}</span>
+            <span className="field-label">{t.localModel}</span>
             <select className="input" value={id} onChange={(e) => onModel(e.target.value === local.recommended ? "" : e.target.value)}>
               {local.models.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -258,7 +351,7 @@ function ModelSelect({ provider, apiKey, value, fallback, onChange }: {
   const options = value && !models.includes(value) ? [value, ...models] : models;
   return (
     <>
-      <select className="input mono" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">{t.defaultModelIs(fallback)}</option>
         {options.map((m) => <option key={m} value={m}>{m}</option>)}
       </select>

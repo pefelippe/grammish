@@ -5,7 +5,7 @@ import { useSettings } from "./lib/settings";
 import type { ProvidersResponse } from "./lib/types";
 import { UpdateBar } from "./components/UpdateBar";
 import { MainScreen } from "./screens/MainScreen";
-import { SettingsScreen } from "./screens/SettingsScreen";
+import { SettingsScreen, type SettingsTab } from "./screens/SettingsScreen";
 
 export function App() {
   return (
@@ -22,13 +22,13 @@ function Loading() {
 function Panel() {
   useSettings(); // suspends until the settings are loaded
   // While open, settings hold the provider list request, started on the click.
-  const [settings, setSettings] = useState<Promise<Result<ProvidersResponse>> | null>(null);
+  const [settings, setSettings] = useState<{ providers: Promise<Result<ProvidersResponse>>; tab: SettingsTab } | null>(null);
 
   return (
     <>
       <UpdateBar />
-      <MainScreen onOpenSettings={() => setSettings(settle(commands.listProviders()))} />
-      {settings && <SettingsScreen providers={settings} onClose={() => setSettings(null)} />}
+      <MainScreen onOpenSettings={(tab = "ai") => setSettings({ providers: settle(commands.listProviders()), tab })} />
+      {settings && <SettingsScreen providers={settings.providers} tab={settings.tab} onClose={() => setSettings(null)} />}
     </>
   );
 }

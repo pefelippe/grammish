@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useT } from "../i18n";
 import { commands } from "../lib/commands";
-import { IconPause } from "./icons";
+import { IconPauseLine } from "./icons";
 
 /** The "Pause" pill: for 30 minutes, an hour, or until resumed. */
 export function PauseMenu() {
@@ -15,8 +15,8 @@ export function PauseMenu() {
 
   return (
     <div className="menu-wrap">
-      <button className="pill" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu">
-        <IconPause small /> {t.pause}
+      <button className="icon-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-haspopup="menu" aria-label={t.pause} title={t.pause}>
+        <IconPauseLine />
       </button>
       {open && (
         <div className="menu" role="menu">

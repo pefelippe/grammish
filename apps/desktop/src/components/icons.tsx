@@ -23,8 +23,9 @@ export function IconClock() {
   return <svg width="26" height="26" viewBox="0 0 24 24" {...stroke}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>;
 }
 
-export function IconAlert() {
-  return <svg width="26" height="26" viewBox="0 0 24 24" {...stroke}><path d="M12 3 2 21h20L12 3z" /><path d="M12 10v5" /><path d="M12 18h.01" /></svg>;
+export function IconAlert({ small }: { small?: boolean }) {
+  const size = small ? 18 : 26;
+  return <svg width={size} height={size} viewBox="0 0 24 24" {...stroke}><path d="M12 3 2 21h20L12 3z" /><path d="M12 10v5" /><path d="M12 18h.01" /></svg>;
 }
 
 export function IconKey() {
@@ -33,4 +34,24 @@ export function IconKey() {
 
 export function IconX() {
   return <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2.2}><path d="M6 6l12 12M18 6 6 18" /></svg>;
+}
+
+export function IconFolder() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} strokeWidth={1.9}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
+}
+
+export function IconPauseLine() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>;
+}
+
+export function IconOpen() {
+  return <svg width="16" height="16" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}><path d="M7 17 17 7M9 7h8v8" /></svg>;
+}
+
+export function IconClose() {
+  return <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} strokeWidth={1.8}><path d="M6 6l12 12M18 6 6 18" /></svg>;
+}
+
+export function IconDone() {
+  return <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2.4}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 }

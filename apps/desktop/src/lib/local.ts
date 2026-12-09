@@ -33,4 +33,7 @@ export async function startDownload(id: string) {
   refreshLocal();
 }
 
-export const gb = (bytes: number) => (bytes / 1e9).toFixed(1);
+export const gb = (bytes: number) => (bytes / 1e9).toLocaleString(document.documentElement.lang || undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** "250 MB" or "2,5 GB", in the interface language. */
+export const size = (bytes: number) => (bytes < 1e9 ? `${Math.round(bytes / 1e6)} MB` : `${gb(bytes)} GB`);

@@ -2,62 +2,90 @@ import { Why } from "../components/Why";
 import { ModelSetupScreen, needsModel } from "../components/ModelSetup";
 import { useLocal } from "../lib/local";
 import { commands, sentenceAround } from "../lib/commands";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import mark from "../mark.svg";
 import { IconCheck, IconGear } from "../components/icons";
+import { MeetingsTab } from "../components/MeetingsTab";
+import { useMeeting } from "../lib/meeting";
+import type { SettingsTab } from "./SettingsScreen";
 import { Highlighted } from "../components/Highlighted";
-import { MeetingCard } from "../components/MeetingCard";
 import { PauseMenu } from "../components/PauseMenu";
 import { RewriteBox } from "../components/RewriteBox";
-import { ToneSwitch } from "../components/ToneSwitch";
 import { useT } from "../i18n";
 import { resultStore, usePause, useResult, useStatus, type CheckResult } from "../lib/events";
 import { setTone, useSettings } from "../lib/settings";
-import { providerLabel, type StatusEvent, type Suggestion, type Tone } from "../lib/types";
+import { providerLabel, TONES, type StatusEvent, type Suggestion, type Tone } from "../lib/types";
 import { isProblem, PausedScreen, ProblemScreen } from "./StatusScreens";
 
-/** The panel: what Grammish is doing, the tone, and the last check's suggestions. */
-export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
+/** The panel: what Grammish is doing, then Writing (the last check's suggestions) or Meetings. */
+export function MainScreen({ onOpenSettings }: { onOpenSettings: (tab?: SettingsTab) => void }) {
   const pause = usePause();
   const status = useStatus();
   const result = useResult();
+  const meeting = useMeeting();
   const { tone, provider } = useSettings().settings;
   const local = useLocal();
+  const [tab, setTab] = useState<"writing" | "meetings">("writing");
 
-  if (needsModel(provider, local) || status.state === "no_model") return <ModelSetupScreen onOpenSettings={onOpenSettings} />;
+  // A meeting that starts brings its tab forward.
+  useEffect(() => {
+    if (meeting.active) setTab("meetings");
+  }, [meeting.active]);
+
+  if (needsModel(provider, local) || status.state === "no_model") return <ModelSetupScreen onOpenSettings={() => onOpenSettings("ai")} />;
   if (pause.paused) return <PausedScreen pause={pause} />;
-  if (isProblem(status)) return <ProblemScreen status={status} onOpenSettings={onOpenSettings} />;
+  if (isProblem(status)) return <ProblemScreen status={status} onOpenSettings={() => onOpenSettings("ai")} />;
 
   return (
     <div className="screen">
-      <TopBar status={status} onOpenSettings={onOpenSettings} />
-      <MeetingCard onOpenSettings={onOpenSettings} />
-      <ToneRow tone={tone} />
-      {result ? <ResultView result={result} tone={tone} /> : <Welcome />}
-      {result && <ProviderFooter result={result} />}
+      <TopBar status={status} recording={meeting.active} onOpenSettings={() => onOpenSettings(tab === "meetings" ? "meetings" : undefined)} />
+      <Tabs tab={tab} onTab={setTab} recording={meeting.active} />
+      {tab === "meetings" ? (
+        <MeetingsTab onOpenSettings={() => onOpenSettings("meetings")} />
+      ) : (
+        <>
+          {result ? <ResultView result={result} tone={tone} /> : <Welcome />}
+          <WritingFooter result={result} tone={tone} />
+        </>
+      )}
     </div>
   );
 }
 
-function TopBar({ status, onOpenSettings }: { status: StatusEvent; onOpenSettings: () => void }) {
+function TopBar({ status, recording, onOpenSettings }: { status: StatusEvent; recording: boolean; onOpenSettings: () => void }) {
   const t = useT();
   const checking = status.state === "checking";
   const loading = status.state === "loading";
+  const color = recording ? "var(--rec)" : checking || loading ? "var(--primary)" : "var(--success)";
+  const label = recording ? t.statusRecording : loading ? t.loadingTitle : checking ? t.checking(appName(status.message)) : t.watching;
   return (
-    <div className="topbar">
-      <span className="inline-status">
-        <span className="dot" style={{ background: checking || loading ? "var(--primary)" : "var(--success)" }} />
-        {loading ? t.loadingTitle : checking ? t.checking(appName(status.message)) : t.watching}
+    <header className="topbar app-head">
+      <img className="app-mark" src={mark} alt="" />
+      <span className="grow head-text">
+        <span className="app-name">Grammish</span>
+        <span className="inline-status"><span className="dot" style={{ background: color }} />{label}</span>
       </span>
-      <div className="row">
-        <PauseMenu />
-        <button className="pill icon-only" onClick={onOpenSettings} aria-label={t.settings}><IconGear /></button>
-      </div>
-    </div>
+      <PauseMenu />
+      <button className="icon-btn" onClick={onOpenSettings} aria-label={t.settings} title={t.settings}><IconGear /></button>
+    </header>
   );
 }
 
-function ToneRow({ tone }: { tone: Tone }) {
+function Tabs({ tab, onTab, recording }: { tab: "writing" | "meetings"; onTab: (tab: "writing" | "meetings") => void; recording: boolean }) {
+  const t = useT();
+  return (
+    <nav className="segmented two panel-tabs" aria-label={t.sections}>
+      <button className={tab === "writing" ? "on" : ""} aria-current={tab === "writing" ? "page" : undefined} onClick={() => onTab("writing")}>{t.tabWriting}</button>
+      <button className={tab === "meetings" ? "on" : ""} aria-current={tab === "meetings" ? "page" : undefined} onClick={() => onTab("meetings")}>
+        {recording && <span className="dot" style={{ background: "var(--rec)" }} />}{t.tabMeetings}
+      </button>
+    </nav>
+  );
+}
+
+/** Who checked the last text, and the tone, which used to sit above the suggestions. */
+function WritingFooter({ result, tone }: { result: CheckResult | null; tone: Tone }) {
+  const t = useT();
   const [error, setError] = useState("");
 
   async function pick(next: Tone) {
@@ -70,10 +98,17 @@ function ToneRow({ tone }: { tone: Tone }) {
   }
 
   return (
-    <div className="tone-row">
-      <ToneSwitch value={tone} onChange={pick} />
-      {error && <p className="error-text">{error}</p>}
-    </div>
+    <footer className="bar">
+      <span className="ellipsis grow" title={error || undefined}>
+        {error ? <span className="error-text">{error}</span> : result ? <>{providerLabel(result.provider)} · <span className="mono">{result.model}</span> · {result.elapsed_ms} ms</> : null}
+      </span>
+      <label className="row tight">
+        {t.tone}
+        <select className="input compact" value={tone} onChange={(e) => void pick(e.target.value as Tone)}>
+          {TONES.map((id) => <option key={id} value={id}>{t.tones[id]}</option>)}
+        </select>
+      </label>
+    </footer>
   );
 }
 
@@ -194,15 +229,6 @@ function SessionCard({ result }: { result: CheckResult }) {
 
 function Stat({ n, label }: { n: number; label: string }) {
   return <div><div className="stat-n">{n}</div><div className="stat-l">{label}</div></div>;
-}
-
-function ProviderFooter({ result }: { result: CheckResult }) {
-  return (
-    <footer className="bar">
-      <span>{providerLabel(result.provider)} · <span className="mono">{result.model}</span></span>
-      <span>{result.elapsed_ms} ms</span>
-    </footer>
-  );
 }
 
 function appName(exe: string) {

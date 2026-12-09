@@ -26,7 +26,7 @@
 - **Two languages:** English and Brazilian Portuguese, detected on its own.
 - **Stays out of the way:** it lives in the tray. Ctrl+Alt+G pauses it, and you can turn it off for any app.
 - **Learns your words:** add a word to your dictionary, or dismiss a fix three times, and it stops coming back.
-- **Meeting notes (Windows):** turn it on in Settings, and Grammish listens to your calls in Zoom, Meet, Teams and other apps. It shows live captions and saves bullet-point notes in your Obsidian vault, under `Meeting Notes/<day>/`. It can also suggest an answer when someone asks you something. The audio is transcribed on your computer and never saved.
+- **Meeting notes (Windows):** open the Meetings tab in the panel, connect your Obsidian vault and turn it on. Then Grammish listens to your calls in Zoom, Meet, Teams and other apps. It shows live captions and saves bullet-point notes in your Obsidian vault, under `Meeting Notes/<day>/`. It can also suggest an answer when someone asks you something. The audio is transcribed on your computer and never saved.
 
 <!-- Screenshots: docs/media/popover.png (a suggestion open) and docs/media/panel.png (the main panel).
 <p align="center">

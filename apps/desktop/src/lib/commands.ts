@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DebugInfo, Lang, LocalStatus, MeetingModels, MeetingStatus, Personal, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
+import type { DebugInfo, Lang, LocalStatus, MeetingModels, MeetingStatus, Personal, RecentNote, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
 
 /** Typed wrappers over the Tauri commands registered in src-tauri/src/lib.rs. */
 export const commands = {
@@ -32,6 +32,9 @@ export const commands = {
   meetingHideCaptions: () => invoke<void>("meeting_hide_captions"),
   meetingShowCaptions: () => invoke<void>("meeting_show_captions"),
   meetingOpenNote: (path: string) => invoke<void>("meeting_open_note", { path }),
+  meetingRecentNotes: () => invoke<RecentNote[]>("meeting_recent_notes"),
+  meetingPickVault: () => invoke<string | null>("meeting_pick_vault"),
+  meetingOpenVault: () => invoke<void>("meeting_open_vault"),
 };
 
 /** A finished call: the value, or the error message the Rust side returned. */

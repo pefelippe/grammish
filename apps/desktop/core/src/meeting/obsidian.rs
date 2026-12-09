@@ -146,6 +146,62 @@ pub fn write(vault: &Path, folder: &str, meta: &NoteMeta, notes: &MeetingNotes) 
     Ok(path)
 }
 
+/// A note in the notes folder, for the panel's list.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct RecentNote {
+    pub path: String,
+    pub title: String,
+    /// "2026-12-08"
+    pub date: String,
+    /// "14:30", or "" when the file name has no time.
+    pub time: String,
+}
+
+/// The newest notes in `<vault>/<folder>/<day>/`, newest first.
+pub fn recent_notes(vault: &Path, folder: &str, limit: usize) -> Vec<RecentNote> {
+    let root = vault.join(safe_name(folder));
+    let Ok(days) = std::fs::read_dir(&root) else { return vec![] };
+    let mut days: Vec<(String, PathBuf)> = days
+        .flatten()
+        .filter(|e| e.path().is_dir())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().to_string();
+            let looks_like_day = name.len() == 10 && name.as_bytes()[4] == b'-' && name.as_bytes()[7] == b'-';
+            looks_like_day.then(|| (name, e.path()))
+        })
+        .collect();
+    days.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut out = vec![];
+    for (date, dir) in days {
+        let Ok(files) = std::fs::read_dir(&dir) else { continue };
+        let mut notes: Vec<RecentNote> = files
+            .flatten()
+            .filter_map(|e| {
+                let name = e.file_name().to_string_lossy().to_string();
+                let stem = name.strip_suffix(".md")?;
+                let (time, title) = match stem.split_once(" - ") {
+                    Some((t, rest)) if t.len() == 4 && t.bytes().all(|b| b.is_ascii_digit()) => (format!("{}:{}", &t[..2], &t[2..]), rest.to_string()),
+                    _ => (String::new(), stem.to_string()),
+                };
+                Some(RecentNote { path: e.path().to_string_lossy().to_string(), title, date: date.clone(), time })
+            })
+            .collect();
+        notes.sort_by(|a, b| b.time.cmp(&a.time).then(b.title.cmp(&a.title)));
+        out.extend(notes);
+        if out.len() >= limit {
+            break;
+        }
+    }
+    out.truncate(limit);
+    out
+}
+
+/// True when `path` is a note inside `<vault>/<folder>/`.
+pub fn is_note_in(vault: &Path, folder: &str, path: &Path) -> bool {
+    let (Ok(root), Ok(p)) = (vault.join(safe_name(folder)).canonicalize(), path.canonicalize()) else { return false };
+    p.starts_with(root) && p.extension().is_some_and(|e| e == "md")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -206,6 +262,24 @@ mod tests {
         assert_eq!(a, vault.join("Meeting Notes").join("2026-12-08").join("1430 - Planejamento Q1 2027.md"));
         assert_eq!(b, vault.join("Meeting Notes").join("2026-12-08").join("1430 - Planejamento Q1 2027 (2).md"));
         assert!(write(&vault.join("nope"), "Meeting Notes", &meta(), &notes()).is_err());
+        std::fs::remove_dir_all(vault).unwrap();
+    }
+    #[test]
+    fn lists_recent_notes_newest_first() {
+        let vault = std::env::temp_dir().join(format!("grammish-recent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&vault);
+        let root = vault.join("Meeting Notes");
+        for (day, file) in [("2026-12-05", "1600 - Um a um.md"), ("2026-12-08", "1000 - Cliente.md"), ("2026-12-08", "1430 - Planejamento.md"), ("2026-12-08", "notes.txt")] {
+            std::fs::create_dir_all(root.join(day)).unwrap();
+            std::fs::write(root.join(day).join(file), "x").unwrap();
+        }
+        std::fs::create_dir_all(root.join("attachments")).unwrap();
+        let n = recent_notes(&vault, "Meeting Notes", 2);
+        assert_eq!(n.iter().map(|n| (n.date.as_str(), n.time.as_str(), n.title.as_str())).collect::<Vec<_>>(), [("2026-12-08", "14:30", "Planejamento"), ("2026-12-08", "10:00", "Cliente")]);
+        assert_eq!(recent_notes(&vault, "Meeting Notes", 10).len(), 3);
+        assert!(is_note_in(&vault, "Meeting Notes", Path::new(&n[0].path)));
+        assert!(!is_note_in(&vault, "Meeting Notes", &root.join("2026-12-08").join("notes.txt")));
+        assert!(recent_notes(&vault.join("nope"), "Meeting Notes", 5).is_empty());
         std::fs::remove_dir_all(vault).unwrap();
     }
 }

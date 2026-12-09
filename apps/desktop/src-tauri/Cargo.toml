@@ -37,5 +37,7 @@ windows = { version = "0.61", features = [
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-global-shortcut = "2"
+# The folder picker for the Obsidian vault, called from Rust only.
+tauri-plugin-dialog = "2"
 # Microphone and, on Windows, the computer's sound (WASAPI loopback) for meetings.
 cpal = "0.18"

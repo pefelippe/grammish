@@ -101,6 +101,23 @@ export interface MeetingModels {
   downloading: boolean;
   progress: DownloadProgress;
   vaults: Vault[];
+  vault: VaultInfo | null; // where the notes go now
+}
+
+/** The vault the notes go to: picked in settings, or the one Obsidian has open. */
+export interface VaultInfo {
+  path: string;
+  name: string;
+  exists: boolean;
+  chosen: boolean; // picked by the person
+}
+
+/** A note in the notes folder (core/src/meeting/obsidian.rs, recent_notes). */
+export interface RecentNote {
+  path: string;
+  title: string;
+  date: string; // "2026-12-08"
+  time: string; // "14:30" or ""
 }
 
 export interface Caption {
