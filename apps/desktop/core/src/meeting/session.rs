@@ -53,7 +53,10 @@ pub struct SessionConfig {
     pub gateway: Arc<Gateway>,
     /// Names and words to spell right.
     pub vocabulary: String,
+    /// The meeting's language, for the transcription; None finds it.
     pub lang: Option<Lang>,
+    /// The language of the suggested answers; None uses the meeting's.
+    pub answer_lang: Option<Lang>,
     /// Suggest answers to questions from the others.
     pub answers: bool,
     pub web: bool,
@@ -349,7 +352,7 @@ fn ask(shared: Arc<Shared>, cfg: Arc<SessionConfig>, events: Arc<dyn Events>, qu
             let lines = shared.lines.lock().unwrap();
             lines.iter().filter(|l| l.end_ms + 180_000 >= question.end_ms).cloned().collect()
         };
-        let lang = shared.lang.lock().unwrap().unwrap_or(Lang::Auto);
+        let lang = cfg.answer_lang.or(*shared.lang.lock().unwrap()).unwrap_or(Lang::Auto);
         let req = AnswerRequest { recent, question: question.text.clone(), background: cfg.background.clone(), lang, web: cfg.web };
         match cfg.gateway.answer(&req, &shared.cancel).await {
             Ok(a) => events.answer(&a),
@@ -382,6 +385,8 @@ pub struct NoteTarget {
     pub folder: String,
     /// Used when the meeting's language isn't clear.
     pub fallback_lang: Lang,
+    /// The note's language whatever the meeting's; None follows the meeting.
+    pub force_lang: Option<Lang>,
 }
 
 /// Turns a finished journal into the Obsidian note, then deletes the
@@ -392,11 +397,11 @@ pub async fn write_note(journal: &Path, gateway: &Gateway, target: &NoteTarget, 
     // Your lines that only repeat the others' (speakers, no headphones).
     let others: Vec<Line> = rec.lines.iter().filter(|l| l.speaker == Speaker::Others).cloned().collect();
     let lines: Vec<Line> = rec.lines.iter().filter(|l| l.speaker == Speaker::Others || !is_echo(l, &others)).cloned().collect();
-    let lang = match rec.header.lang.as_str() {
+    let lang = target.force_lang.unwrap_or_else(|| match rec.header.lang.as_str() {
         "en" => Lang::En,
         "pt-BR" => Lang::PtBr,
         _ => language_of(&lines).unwrap_or(target.fallback_lang),
-    };
+    });
     if lines.is_empty() {
         let _ = std::fs::remove_file(journal);
         return Ok(None);
@@ -461,6 +466,7 @@ mod tests {
             gateway: Arc::new(Gateway::new(None)),
             vocabulary: String::new(),
             lang: Some(Lang::En),
+            answer_lang: None,
             answers: false,
             web: false,
             background: String::new(),
@@ -486,7 +492,7 @@ mod tests {
         assert!(r.lines.is_empty());
         assert_eq!(r.duration_ms, 3000);
         // Nobody spoke: no note, and the journal is gone.
-        let target = NoteTarget { vault: dir.clone(), folder: "Meeting Notes".into(), fallback_lang: Lang::En };
+        let target = NoteTarget { vault: dir.clone(), folder: "Meeting Notes".into(), fallback_lang: Lang::En, force_lang: None };
         assert_eq!(write_note(&path, &Gateway::new(None), &target, &CancellationToken::new()).await, Ok(None));
         assert!(!path.exists());
         std::fs::remove_dir_all(dir).unwrap();

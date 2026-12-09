@@ -1,27 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { Centered } from "../components/Centered";
-import { IconAlert, IconClock, IconGear, IconKey, IconPause, IconWifiOff } from "../components/icons";
+import { IconAlert, IconClock, IconGear, IconKey, IconWifiOff } from "../components/icons";
 import { useT, type Strings } from "../i18n";
 import { commands } from "../lib/commands";
 import { parseKeyPaste, plainKeyFor } from "../lib/keys";
 import { saveSettings, useSettings } from "../lib/settings";
 import { KNOWN_PROVIDERS, providerLabel } from "../lib/types";
 import type { PauseEvent, StatusEvent } from "../lib/types";
-
-/** Shown while monitoring is paused, with the time it resumes. */
-export function PausedScreen({ pause }: { pause: PauseEvent }) {
-  const t = useT();
-  const until = pause.until_ms
-    ? new Date(pause.until_ms).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" })
-    : null;
-  return (
-    <Centered
-      icon={<IconPause />} tone="neutral" title={t.paused}
-      body={until ? t.pausedUntil(until) : t.pausedOpen}
-      action={<button className="btn wide" onClick={() => commands.setPaused(false)}>{t.resume}</button>}
-    />
-  );
-}
 
 /** True when the status needs the whole panel (offline, limits, errors). */
 export function isProblem(status: StatusEvent) {

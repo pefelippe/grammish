@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS calls (
   prompt_version TEXT NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL,
   ms INTEGER NOT NULL, outcome TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS calls_at ON calls(at_ms);
+CREATE TABLE IF NOT EXISTS usage (
+  hour INTEGER NOT NULL, engine TEXT NOT NULL, model TEXT NOT NULL,
+  calls INTEGER NOT NULL, prompt_tokens INTEGER NOT NULL, completion_tokens INTEGER NOT NULL,
+  PRIMARY KEY (hour, engine, model));
 CREATE TABLE IF NOT EXISTS words (word TEXT PRIMARY KEY COLLATE NOCASE, added_ms INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS glossary (term TEXT PRIMARY KEY COLLATE NOCASE, preferred TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS dismissed (original TEXT NOT NULL, replacement TEXT NOT NULL, times INTEGER NOT NULL,
@@ -30,8 +34,20 @@ CREATE TABLE IF NOT EXISTS audit (
 
 /// How many call records to keep.
 const KEEP_CALLS: i64 = 5000;
+/// How long the hourly token totals are kept: a bit over a year.
+const KEEP_USAGE_HOURS: i64 = 400 * 24;
 /// A change dismissed this many times stops being suggested.
 pub const DISMISS_LIMIT: i64 = 3;
+
+/// Tokens one model used in a span of time, for the panel.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct UsageRow {
+    pub engine: String,
+    pub model: String,
+    pub calls: i64,
+    pub prompt_tokens: i64,
+    pub completion_tokens: i64,
+}
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct AuditRow {
@@ -69,6 +85,31 @@ impl Store {
             params![r.at_ms as i64, r.task, r.engine, r.model, r.prompt_version, r.prompt_tokens, r.completion_tokens, r.ms as i64, r.outcome],
         );
         let _ = c.execute("DELETE FROM calls WHERE rowid <= (SELECT MAX(rowid) FROM calls) - ?1", params![KEEP_CALLS]);
+        // The call log keeps the last calls only; the hourly totals keep the tokens for months.
+        let hour = (r.at_ms / 3_600_000) as i64;
+        let _ = c.execute(
+            "INSERT INTO usage VALUES (?1,?2,?3,1,?4,?5) ON CONFLICT(hour, engine, model) DO UPDATE SET
+             calls = calls + 1, prompt_tokens = prompt_tokens + ?4, completion_tokens = completion_tokens + ?5",
+            params![hour, r.engine, r.model, r.prompt_tokens, r.completion_tokens],
+        );
+        let _ = c.execute("DELETE FROM usage WHERE hour < ?1", params![hour - KEEP_USAGE_HOURS]);
+    }
+
+    /// Calls and tokens per model since `since_ms`, counted by whole hours, most tokens first.
+    pub fn usage_since(&self, since_ms: u64) -> Vec<UsageRow> {
+        let c = self.0.lock().unwrap();
+        let mut st = c
+            .prepare(
+                "SELECT engine, model, SUM(calls), SUM(prompt_tokens), SUM(completion_tokens) FROM usage
+                 WHERE hour >= ?1 GROUP BY engine, model ORDER BY SUM(prompt_tokens) + SUM(completion_tokens) DESC",
+            )
+            .unwrap();
+        st.query_map(params![(since_ms / 3_600_000) as i64], |r| {
+            Ok(UsageRow { engine: r.get(0)?, model: r.get(1)?, calls: r.get(2)?, prompt_tokens: r.get(3)?, completion_tokens: r.get(4)? })
+        })
+        .unwrap()
+        .filter_map(Result::ok)
+        .collect()
     }
 
     /// Per task and outcome: calls, average and slowest time, for the debug panel.
@@ -196,5 +237,21 @@ mod tests {
             s.add_call(&r);
         }
         assert_eq!(s.call_summary()[0].2, 3);
+    }
+
+    #[test]
+    fn totals_tokens_per_model_by_hour() {
+        let s = Store::in_memory();
+        let call = |at_ms: u64, engine: &str, p: u32, c: u32| CallRecord { at_ms, task: "check", engine: engine.into(), model: "m".into(), prompt_version: "v".into(), prompt_tokens: p, completion_tokens: c, ms: 10, outcome: "ok".into() };
+        let h = 3_600_000;
+        s.add_call(&call(10 * h, "anthropic", 100, 10));
+        s.add_call(&call(10 * h + 5, "anthropic", 50, 5));
+        s.add_call(&call(12 * h, "anthropic", 1, 1));
+        s.add_call(&call(12 * h, "local", 400, 40));
+        let all = s.usage_since(0);
+        assert_eq!(all[0], UsageRow { engine: "local".into(), model: "m".into(), calls: 1, prompt_tokens: 400, completion_tokens: 40 });
+        assert_eq!(all[1], UsageRow { engine: "anthropic".into(), model: "m".into(), calls: 3, prompt_tokens: 151, completion_tokens: 16 });
+        let later = s.usage_since(11 * h);
+        assert_eq!(later.iter().find(|r| r.engine == "anthropic").unwrap().calls, 1);
     }
 }

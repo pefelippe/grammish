@@ -294,6 +294,12 @@ pub async fn debug_info(ai: tauri::State<'_, Arc<Ai>>) -> Result<DebugInfo, Stri
     })
 }
 
+/// Calls and tokens per model since `since_ms` (the panel passes the start of today and of the month).
+#[tauri::command]
+pub fn ai_usage(ai: tauri::State<'_, Arc<Ai>>, since_ms: u64) -> Vec<grammish_core::store::UsageRow> {
+    ai.store.as_ref().map(|s| s.usage_since(since_ms)).unwrap_or_default()
+}
+
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }

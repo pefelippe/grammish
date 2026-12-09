@@ -31,8 +31,12 @@ pub struct Settings {
     own_key: String,
     /// Interface language: "" = follow the computer, "en" or "pt-BR".
     pub ui_language: String,
+    /// Language of what the AI writes for the person (explanations, meeting
+    /// notes, suggested answers): "" = automatic, "en" or "pt-BR". Fixes and
+    /// rewrites always stay in the language of the text.
+    pub ai_language: String,
     /// Show suggestions over the text (underlines and a popover). When off,
-    /// they show only in the panel, which then stays on top.
+    /// no fix is shown.
     pub overlay: bool,
     /// Only the dictionaries check spelling; the AI model is off and unloaded.
     pub spelling_only: bool,
@@ -84,14 +88,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default() }
-    }
-}
-
-/// The panel stays on top only when it is where suggestions show.
-pub fn panel_on_top(app: &AppHandle, s: &Settings) {
-    if let Some(panel) = app.get_webview_window("main") {
-        let _ = panel.set_always_on_top(!s.overlay);
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default() }
     }
 }
 
@@ -133,7 +130,7 @@ impl Client {
         if !TONES.contains(&s.tone.as_str()) {
             return Err("Unknown tone.".into());
         }
-        if !["", "en", "pt-BR"].contains(&s.ui_language.as_str()) {
+        if !["", "en", "pt-BR"].contains(&s.ui_language.as_str()) || !["", "en", "pt-BR"].contains(&s.ai_language.as_str()) {
             return Err("Unknown language.".into());
         }
         s.meetings.vault = s.meetings.vault.trim().to_string();
@@ -155,7 +152,6 @@ impl Client {
         // A problem screen (no key, offline) may be fixed now: check again.
         let _ = app.emit("status", serde_json::json!({ "state": "watching", "message": "" }));
         self.recheck.notify_one();
-        panel_on_top(app, &s);
         Ok(s)
     }
 
@@ -178,6 +174,20 @@ pub fn ui_language(s: &Settings) -> &'static str {
             _ => "en",
         },
     }
+}
+
+/// The language the person picked for what the AI writes, if any.
+pub fn ai_language(s: &Settings) -> Option<Lang> {
+    match s.ai_language.as_str() {
+        "en" => Some(Lang::En),
+        "pt-BR" => Some(Lang::PtBr),
+        _ => None,
+    }
+}
+
+/// Fixes are explained in the AI language picked, else in the interface's.
+pub fn explain_language(s: &Settings) -> Lang {
+    ai_language(s).unwrap_or_else(|| Lang::parse(ui_language(s)))
 }
 
 // ---------- commands ----------
@@ -224,7 +234,7 @@ pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: S
         text,
         app: app_name,
         tone: Tone::parse(&tone),
-        explain_in: Lang::parse(ui_language(&s)),
+        explain_in: explain_language(&s),
     };
     client.gateway().rewrite(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())
 }
@@ -232,6 +242,6 @@ pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: S
 /// Why a suggestion is right, asked for when the person opens it.
 #[tauri::command]
 pub async fn explain(client: tauri::State<'_, Client>, original: String, replacement: String, sentence: String) -> Result<String, String> {
-    let req = grammish_core::types::ExplainRequest { original, replacement, sentence, explain_in: Lang::parse(ui_language(&client.settings())) };
+    let req = grammish_core::types::ExplainRequest { original, replacement, sentence, explain_in: explain_language(&client.settings()) };
     client.gateway().explain(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())
 }

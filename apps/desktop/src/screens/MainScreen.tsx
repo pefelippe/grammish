@@ -1,31 +1,32 @@
-import { Why } from "../components/Why";
-import { ModelSetupScreen, needsModel } from "../components/ModelSetup";
-import { useLocal } from "../lib/local";
-import { commands, sentenceAround } from "../lib/commands";
 import { useEffect, useState } from "react";
-import mark from "../mark.svg";
-import { IconCheck, IconGear } from "../components/icons";
+import { ModelSetupScreen, needsModel } from "../components/ModelSetup";
+import { IconGear } from "../components/icons";
 import { MeetingsTab } from "../components/MeetingsTab";
-import { useMeeting } from "../lib/meeting";
-import type { SettingsTab } from "./SettingsScreen";
-import { Highlighted } from "../components/Highlighted";
-import { PauseMenu } from "../components/PauseMenu";
-import { RewriteBox } from "../components/RewriteBox";
 import { useT } from "../i18n";
-import { resultStore, usePause, useResult, useStatus, type CheckResult } from "../lib/events";
-import { setTone, useSettings } from "../lib/settings";
-import { providerLabel, TONES, type StatusEvent, type Suggestion, type Tone } from "../lib/types";
-import { isProblem, PausedScreen, ProblemScreen } from "./StatusScreens";
+import { commands } from "../lib/commands";
+import { usePause, useResult, useStatus } from "../lib/events";
+import { useLocal } from "../lib/local";
+import { useMeeting } from "../lib/meeting";
+import { useSettings } from "../lib/settings";
+import { providerLabel, type PauseEvent, type StatusEvent, type UsageRow } from "../lib/types";
+import mark from "../mark.svg";
+import type { SettingsTab } from "./SettingsScreen";
+import { isProblem, ProblemScreen } from "./StatusScreens";
 
-/** The panel: what Grammish is doing, then Writing (the last check's suggestions) or Meetings. */
+type Tab = "home" | "meetings";
+
+/**
+ * The panel is for settings and status, not for reading suggestions: those
+ * show in the app being typed in. Home says whether Grammish is on, pauses
+ * and resumes it, and shows the AI in use and the tokens it used.
+ */
 export function MainScreen({ onOpenSettings }: { onOpenSettings: (tab?: SettingsTab) => void }) {
   const pause = usePause();
   const status = useStatus();
-  const result = useResult();
   const meeting = useMeeting();
-  const { tone, provider } = useSettings().settings;
+  const { provider } = useSettings().settings;
   const local = useLocal();
-  const [tab, setTab] = useState<"writing" | "meetings">("writing");
+  const [tab, setTab] = useState<Tab>("home");
 
   // A meeting that starts brings its tab forward.
   useEffect(() => {
@@ -33,31 +34,32 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: (tab?: Settings
   }, [meeting.active]);
 
   if (needsModel(provider, local) || status.state === "no_model") return <ModelSetupScreen onOpenSettings={() => onOpenSettings("ai")} />;
-  if (pause.paused) return <PausedScreen pause={pause} />;
-  if (isProblem(status)) return <ProblemScreen status={status} onOpenSettings={() => onOpenSettings("ai")} />;
+  if (!pause.paused && isProblem(status)) return <ProblemScreen status={status} onOpenSettings={() => onOpenSettings("ai")} />;
 
   return (
     <div className="screen">
-      <TopBar status={status} recording={meeting.active} onOpenSettings={() => onOpenSettings(tab === "meetings" ? "meetings" : undefined)} />
+      <TopBar status={status} paused={pause.paused} recording={meeting.active} onOpenSettings={() => onOpenSettings(tab === "meetings" ? "meetings" : undefined)} />
       <Tabs tab={tab} onTab={setTab} recording={meeting.active} />
       {tab === "meetings" ? (
         <MeetingsTab onOpenSettings={() => onOpenSettings("meetings")} />
       ) : (
-        <>
-          {result ? <ResultView result={result} tone={tone} /> : <Welcome />}
-          <WritingFooter result={result} tone={tone} />
-        </>
+        <div className="body list">
+          <StatusCard status={status} pause={pause} />
+          <AiCard onChange={() => onOpenSettings("ai")} />
+          <UsageCard />
+        </div>
       )}
     </div>
   );
 }
 
-function TopBar({ status, recording, onOpenSettings }: { status: StatusEvent; recording: boolean; onOpenSettings: () => void }) {
+function TopBar({ status, paused, recording, onOpenSettings }: { status: StatusEvent; paused: boolean; recording: boolean; onOpenSettings: () => void }) {
   const t = useT();
-  const checking = status.state === "checking";
-  const loading = status.state === "loading";
-  const color = recording ? "var(--rec)" : checking || loading ? "var(--primary)" : "var(--success)";
-  const label = recording ? t.statusRecording : loading ? t.loadingTitle : checking ? t.checking(appName(status.message)) : t.watching;
+  const { color, label } = paused
+    ? { color: "var(--muted)", label: t.paused }
+    : recording
+      ? { color: "var(--rec)", label: t.statusRecording }
+      : { color: status.state === "watching" ? "var(--success)" : "var(--primary)", label: statusLabel(status, t) };
   return (
     <header className="topbar app-head">
       <img className="app-mark" src={mark} alt="" />
@@ -65,17 +67,20 @@ function TopBar({ status, recording, onOpenSettings }: { status: StatusEvent; re
         <span className="app-name">Grammish</span>
         <span className="inline-status"><span className="dot" style={{ background: color }} />{label}</span>
       </span>
-      <PauseMenu />
       <button className="icon-btn" onClick={onOpenSettings} aria-label={t.settings} title={t.settings}><IconGear /></button>
     </header>
   );
 }
 
-function Tabs({ tab, onTab, recording }: { tab: "writing" | "meetings"; onTab: (tab: "writing" | "meetings") => void; recording: boolean }) {
+function statusLabel(status: StatusEvent, t: ReturnType<typeof useT>) {
+  return status.state === "loading" ? t.loadingTitle : status.state === "checking" ? t.checking(appName(status.message)) : t.watching;
+}
+
+function Tabs({ tab, onTab, recording }: { tab: Tab; onTab: (tab: Tab) => void; recording: boolean }) {
   const t = useT();
   return (
     <nav className="segmented two panel-tabs" aria-label={t.sections}>
-      <button className={tab === "writing" ? "on" : ""} aria-current={tab === "writing" ? "page" : undefined} onClick={() => onTab("writing")}>{t.tabWriting}</button>
+      <button className={tab === "home" ? "on" : ""} aria-current={tab === "home" ? "page" : undefined} onClick={() => onTab("home")}>{t.tabHome}</button>
       <button className={tab === "meetings" ? "on" : ""} aria-current={tab === "meetings" ? "page" : undefined} onClick={() => onTab("meetings")}>
         {recording && <span className="dot" style={{ background: "var(--rec)" }} />}{t.tabMeetings}
       </button>
@@ -83,152 +88,135 @@ function Tabs({ tab, onTab, recording }: { tab: "writing" | "meetings"; onTab: (
   );
 }
 
-/** Who checked the last text, and the tone, which used to sit above the suggestions. */
-function WritingFooter({ result, tone }: { result: CheckResult | null; tone: Tone }) {
+/** On or paused, and the buttons to pause for a while or resume. */
+function StatusCard({ status, pause }: { status: StatusEvent; pause: PauseEvent }) {
   const t = useT();
-  const [error, setError] = useState("");
-
-  async function pick(next: Tone) {
-    setError("");
-    try {
-      await setTone(next);
-    } catch (e) {
-      setError(String(e));
-    }
-  }
-
-  return (
-    <footer className="bar">
-      <span className="ellipsis grow" title={error || undefined}>
-        {error ? <span className="error-text">{error}</span> : result ? <>{providerLabel(result.provider)} · <span className="mono">{result.model}</span> · {result.elapsed_ms} ms</> : null}
-      </span>
-      <label className="row tight">
-        {t.tone}
-        <select className="input compact" value={tone} onChange={(e) => void pick(e.target.value as Tone)}>
-          {TONES.map((id) => <option key={id} value={id}>{t.tones[id]}</option>)}
-        </select>
-      </label>
-    </footer>
-  );
-}
-
-function Welcome() {
-  const t = useT();
-  return (
-    <div className="body center-col">
-      <img className="logo-big soft" src={mark} alt="" />
-      <h1 className="display">{t.startTyping}</h1>
-      <p className="lead">{t.startBody}</p>
-      <p className="muted small-text">Slack · Outlook · Word · Chrome · Notepad</p>
-    </div>
-  );
-}
-
-/** Turns Grammish off in an app and clears what it showed there. */
-async function turnOff(app: string) {
-  await commands.setAppOff(app, true);
-  resultStore.set(null);
-}
-
-/**
- * Dismissed and copied suggestions belong to one result: each is stored with
- * the result's sequence number, so a new result starts clean without
- * resetting anything else (such as a finished rewrite of the same text).
- */
-function ResultView({ result, tone }: { result: CheckResult; tone: Tone }) {
-  const t = useT();
-  const [dismissed, setDismissed] = useState<{ seq: number; ids: number[] }>({ seq: result.seq, ids: [] });
-  const [copied, setCopied] = useState<{ seq: number; id: number } | null>(null);
-  const dismissedIds = dismissed.seq === result.seq ? dismissed.ids : [];
-  const copiedId = copied?.seq === result.seq ? copied.id : null;
-  const open = result.suggestions.filter((s) => !dismissedIds.includes(s.id));
-
-  const hide = (id: number) => setDismissed({ seq: result.seq, ids: [...dismissedIds, id] });
-  function dismiss(s: Suggestion) {
-    hide(s.id);
-    void commands.recordDismiss(s.original, s.replacement);
-  }
-  function addWord(s: Suggestion) {
-    hide(s.id);
-    void commands.addWord(s.original);
-  }
-  async function copy(s: Suggestion) {
-    await navigator.clipboard.writeText(s.replacement);
-    setCopied({ seq: result.seq, id: s.id });
-  }
-
-  const rewrite = <RewriteBox key={result.text} text={result.text} app={result.app} tone={tone} />;
-
-  if (open.length === 0) {
+  if (pause.paused) {
+    const until = pause.until_ms
+      ? new Date(pause.until_ms).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" })
+      : null;
     return (
-      <>
-        <div className="body center-col">
-          <span className="badge-icon brand"><IconCheck /></span>
-          <h1 className="display">{t.looksGood}</h1>
-          <p className="lead">
-            {result.suggestions.length ? t.allHandled : t.noSuggestions(appName(result.app))} {t.checksAgain}
-          </p>
+      <section className="card status-card paused">
+        <div className="row">
+          <span className="status-dot off" />
+          <span className="grow status-title">{until ? t.pausedTill(until) : t.paused}</span>
         </div>
-        <SessionCard result={result} />
-        {rewrite}
-      </>
+        <p className="hint">{t.pausedShort}</p>
+        <button className="btn small" onClick={() => void commands.setPaused(false)}>{t.resume}</button>
+        <p className="hint center-text">{t.shortcutHint}</p>
+      </section>
     );
   }
-
+  const busy = status.state === "checking" || status.state === "loading";
   return (
-    <div className="body list">
-      <div className="card snippet">
-        <div className="row">
-          <div className="eyebrow grow">{result.app || t.text}</div>
-          {result.app && <button className="link-btn small-text" onClick={() => void turnOff(result.app)}>{t.turnOffHere}</button>}
-        </div>
-        <Highlighted text={result.text} suggestions={open} />
-      </div>
-      <div className="list-head">
-        <h1 className="display small">{t.nSuggestions(open.length)}</h1>
-        {copiedId !== null && <span className="muted small-text">{t.copiedClipboard}</span>}
-      </div>
-      {open.map((s) => (
-        <SuggestionCard key={s.id} s={s} text={result.text} copied={copiedId === s.id} onCopy={() => copy(s)} onDismiss={() => dismiss(s)} onAddWord={() => addWord(s)} />
-      ))}
-      {rewrite}
-    </div>
-  );
-}
-
-function SuggestionCard({ s, text, copied, onCopy, onDismiss, onAddWord }: { s: Suggestion; text: string; copied: boolean; onCopy: () => void; onDismiss: () => void; onAddWord: () => void }) {
-  const t = useT();
-  return (
-    <div className="card suggestion">
-      <span className={`kind ${s.type}`}><span className="dot" />{t.kinds[s.type]}</span>
-      <div className="diff"><del>{s.original}</del> → <ins>{s.replacement}</ins></div>
-      <Why explanation={s.explanation} original={s.original} replacement={s.replacement} sentence={sentenceAround(text, s.start, s.end)} />
+    <section className="card status-card">
       <div className="row">
-        <button className="btn small" onClick={onCopy}>{copied ? t.copied : t.copyFix}</button>
-        <button className="btn-ghost small" onClick={onDismiss}>{t.dismiss}</button>
-        {s.type === "spelling" && <button className="btn-ghost small" onClick={onAddWord}>{t.addToDictionary}</button>}
+        <span className={busy ? "status-dot busy" : "status-dot"} />
+        <span className="grow status-title">{t.statusOn}</span>
       </div>
-    </div>
+      <p className="hint">{busy ? statusLabel(status, t) : t.statusOnSub}</p>
+      <div className="pause-row" role="group" aria-label={t.pause}>
+        <span className="field-label">{t.pause}</span>
+        <button className="btn-secondary small" onClick={() => void commands.setPaused(true, 30)}>{t.pause30}</button>
+        <button className="btn-secondary small" onClick={() => void commands.setPaused(true, 60)}>{t.pause60}</button>
+        <button className="btn-secondary small" onClick={() => void commands.setPaused(true)}>{t.untilResume}</button>
+      </div>
+      <p className="hint">{t.shortcutHint}</p>
+    </section>
   );
 }
 
-function SessionCard({ result }: { result: CheckResult }) {
+/** Which AI checks the text, with a way to change it. */
+function AiCard({ onChange }: { onChange: () => void }) {
   const t = useT();
-  const { checks, suggestions, apps } = result.session;
+  const { provider, model } = useSettings().settings;
+  const local = useLocal();
+  const last = useResult();
+  const isLocal = !provider || provider === "local";
+  const [fallback, setFallback] = useState("");
+  useEffect(() => {
+    if (isLocal) return;
+    let live = true;
+    commands.listProviders().then((r) => live && setFallback(r.providers.find((p) => p.name === provider)?.default_model ?? ""), () => {});
+    return () => {
+      live = false;
+    };
+  }, [provider, isLocal]);
+  const localName = local?.models.find((m) => m.id === (model || local.recommended))?.name;
+  const name = isLocal ? t.onThisComputer : providerLabel(provider);
+  // The model the last check used, else the one picked, else the provider's default.
+  const used = last && last.provider === (provider || "local") ? last.model : isLocal ? localName ?? "" : model || fallback || t.defaultModel;
   return (
-    <div className="card stats">
-      <div className="eyebrow">{t.thisSession}</div>
-      <div className="grid3">
-        <Stat n={checks} label={t.checks} />
-        <Stat n={suggestions} label={t.suggestionsWord} />
-        <Stat n={apps} label={t.apps(apps)} />
-      </div>
-    </div>
+    <section className="card ai-card">
+      <span className="grow">
+        <span className="eyebrow block">{t.aiInUse}</span>
+        <span className="provider-name block">{name}</span>
+        {used && <span className="provider-sub mono block">{used}</span>}
+      </span>
+      <button className="btn-secondary small" onClick={onChange}>{t.change}</button>
+    </section>
   );
 }
 
-function Stat({ n, label }: { n: number; label: string }) {
-  return <div><div className="stat-n">{n}</div><div className="stat-l">{label}</div></div>;
+/** Tokens used today or this month, per model, from the app's own log. */
+function UsageCard() {
+  const t = useT();
+  const [span, setSpan] = useState<"today" | "month">("today");
+  const rows = useUsage(span);
+  const fmt = (n: number) => n.toLocaleString(document.documentElement.lang || undefined);
+  const total = (rows ?? []).reduce((a, r) => ({ p: a.p + r.prompt_tokens, c: a.c + r.completion_tokens, n: a.n + r.calls }), { p: 0, c: 0, n: 0 });
+  return (
+    <section className="card usage-card">
+      <div className="row">
+        <span className="eyebrow grow">{t.usageTitle}</span>
+        <div className="segmented two mini" role="radiogroup" aria-label={t.usageTitle}>
+          <button role="radio" aria-checked={span === "today"} className={span === "today" ? "on" : ""} onClick={() => setSpan("today")}>{t.today}</button>
+          <button role="radio" aria-checked={span === "month"} className={span === "month" ? "on" : ""} onClick={() => setSpan("month")}>{t.thisMonth}</button>
+        </div>
+      </div>
+      {rows === null ? null : total.n === 0 ? (
+        <p className="hint">{t.noUsage}</p>
+      ) : (
+        <>
+          <div>
+            <span className="usage-total">{fmt(total.p + total.c)}</span> <span className="hint">{t.tokensWord}</span>
+            <p className="hint">{t.usageDetail(fmt(total.p), fmt(total.c), fmt(total.n))}</p>
+          </div>
+          <ul className="usage-list">
+            {rows.map((r) => (
+              <li key={`${r.engine}/${r.model}`} className="row">
+                <span className="grow ellipsis">
+                  <span className="usage-provider">{r.engine === "local" ? t.onThisComputer : providerLabel(r.engine)}</span>{" "}
+                  <span className="mono hint">{r.model}</span>
+                </span>
+                <span className="mono">{fmt(r.prompt_tokens + r.completion_tokens)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Reads the usage when shown, then every minute; null until the first answer. */
+function useUsage(span: "today" | "month"): UsageRow[] | null {
+  const [rows, setRows] = useState<UsageRow[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () => {
+      const now = new Date();
+      const since = span === "today" ? new Date(now.getFullYear(), now.getMonth(), now.getDate()) : new Date(now.getFullYear(), now.getMonth(), 1);
+      commands.aiUsage(since.getTime()).then((r) => live && setRows(r), () => live && setRows([]));
+    };
+    read();
+    const id = setInterval(read, 60_000);
+    return () => {
+      live = false;
+      clearInterval(id);
+    };
+  }, [span]);
+  return rows;
 }
 
 function appName(exe: string) {

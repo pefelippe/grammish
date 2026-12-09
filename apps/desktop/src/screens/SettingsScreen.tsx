@@ -126,6 +126,28 @@ function WritingFields({ draft, edit }: FieldsProps) {
   const t = useT();
   return (
     <>
+      <section className="section" aria-label={t.language}>
+        <span className="eyebrow">{t.language}</span>
+        <label className="field">
+          <span className="field-label">{t.interfaceLanguage}</span>
+          <select className="input" value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
+            <option value="">{t.sameAsComputer}</option>
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">{t.aiLanguage}</span>
+          <select className="input" value={draft.ai_language} onChange={(e) => edit({ ai_language: e.target.value as Settings["ai_language"] })}>
+            <option value="">{t.automatic}</option>
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="en">English</option>
+          </select>
+          <span className="hint">{t.aiLanguageHint}</span>
+        </label>
+        <p className="notice muted-notice">{t.fixesStayInText}</p>
+      </section>
+
       <fieldset>
         <legend className="eyebrow">{t.tone}</legend>
         <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
@@ -147,15 +169,6 @@ function WritingFields({ draft, edit }: FieldsProps) {
           <input type="checkbox" role="switch" className="switch" checked={draft.spelling_only} onChange={(e) => edit({ spelling_only: e.target.checked })} />
         </label>
       </div>
-
-      <label className="field">
-        <span className="eyebrow">{t.interfaceLanguage}</span>
-        <select className="input" value={draft.ui_language} onChange={(e) => edit({ ui_language: e.target.value as Settings["ui_language"] })}>
-          <option value="">{t.sameAsComputer}</option>
-          <option value="en">English</option>
-          <option value="pt-BR">Português (Brasil)</option>
-        </select>
-      </label>
     </>
   );
 }

@@ -213,7 +213,7 @@ async fn run_checker(app: AppHandle, mut rx: mpsc::UnboundedReceiver<FieldSnapsh
                         app: snap.app.clone(),
                         lang: language,
                         tone: Tone::parse(&settings.tone),
-                        explain_in: Lang::parse(crate::client::ui_language(&settings)),
+                        explain_in: crate::client::explain_language(&settings),
                     };
                     let gateway = client.gateway();
                     let publish = |suggestions: Vec<Suggestion>, elapsed_ms: u64, provider: String, model: String, count: bool| {

@@ -59,6 +59,7 @@ export interface Settings {
   model: string; // "" = the provider's default
   keys: Record<string, string>; // the person's own API key, by provider
   ui_language: "" | Lang; // "" = follow the computer
+  ai_language: "" | "en" | "pt-BR"; // what the AI writes for you; "" = automatic
   overlay: boolean; // suggestions over the text
   spelling_only: boolean; // dictionaries only, the AI model off
   meetings: MeetingSettings;
@@ -204,4 +205,13 @@ export interface DebugInfo {
   summary: [string, string, number, number, number][];
   audit: { at_ms: number; app: string; outcome: string }[];
   log_dir: string;
+}
+
+/** Tokens one model used in a span of time (core/src/store.rs, usage_since). */
+export interface UsageRow {
+  engine: string; // "local", "anthropic", "openai", "gemini"…
+  model: string;
+  calls: number;
+  prompt_tokens: number;
+  completion_tokens: number;
 }

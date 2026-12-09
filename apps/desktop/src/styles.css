@@ -368,3 +368,21 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 .suggestion .row { flex-wrap: wrap; }
 .body.list > *, .intro > * { flex-shrink: 0; }
 .btn-ghost.danger { color: var(--spelling); }
+
+/* ---------- v3: home (status, AI in use, tokens) ---------- */
+.status-card, .usage-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.status-title { font-size: 16px; font-weight: 600; }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px var(--success-tint); flex: none; }
+.status-dot.busy { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-tint); }
+.status-dot.off { background: var(--muted); box-shadow: 0 0 0 4px var(--track); }
+.status-card.paused { background: var(--hover); }
+.pause-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pause-row .field-label { margin-right: 2px; }
+.pause-row .btn-secondary.small { padding: 0 12px; min-height: 32px; }
+.ai-card { padding: 12px 14px; display: flex; align-items: center; gap: 12px; }
+.segmented.mini { padding: 2px; }
+.segmented.mini button { min-height: 26px; padding: 0 10px; font-size: 12px; }
+.usage-total { font-family: var(--display); font-size: 28px; line-height: 1.1; }
+.usage-list { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--track); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.usage-provider { font-weight: 500; }
+.form > * { flex-shrink: 0; }

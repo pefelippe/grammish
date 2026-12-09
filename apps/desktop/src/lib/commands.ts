@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DebugInfo, Lang, LocalStatus, MeetingModels, MeetingStatus, Personal, RecentNote, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
+import type { DebugInfo, Lang, LocalStatus, MeetingModels, MeetingStatus, Personal, RecentNote, UsageRow, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
 
 /** Typed wrappers over the Tauri commands registered in src-tauri/src/lib.rs. */
 export const commands = {
@@ -17,6 +17,7 @@ export const commands = {
   downloadModel: (id: string) => invoke<void>("download_model", { id }),
   cancelDownload: () => invoke<void>("cancel_download"),
   debugInfo: () => invoke<DebugInfo>("debug_info"),
+  aiUsage: (sinceMs: number) => invoke<UsageRow[]>("ai_usage", { sinceMs }),
   personal: () => invoke<Personal>("personal"),
   addWord: (word: string) => invoke<Personal>("add_word", { word }),
   removeWord: (word: string) => invoke<Personal>("remove_word", { word }),

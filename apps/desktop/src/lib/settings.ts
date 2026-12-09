@@ -20,6 +20,7 @@ const DEFAULTS: SettingsState = {
     model: "",
     keys: {},
     ui_language: "",
+    ai_language: "",
     overlay: true,
     spelling_only: false,
     meetings: { enabled: false, auto_start: true, captions: true, vault: "", folder: "Meeting Notes", answers: false, web_search: false, background: "" },

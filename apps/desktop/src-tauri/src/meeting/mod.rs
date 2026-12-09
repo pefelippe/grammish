@@ -248,6 +248,7 @@ impl Meetings {
             gateway: client.gateway(),
             vocabulary,
             lang: None,
+            answer_lang: crate::client::ai_language(&s),
             answers: s.meetings.answers,
             web: s.meetings.web_search,
             background: s.meetings.background.clone(),
@@ -307,7 +308,7 @@ impl Meetings {
         let client = self.client();
         let vault = self.vault(&client).ok_or("No Obsidian vault found. Pick its folder in Settings → Meetings.")?;
         let s = client.settings();
-        let target = NoteTarget { vault, folder: s.meetings.folder.clone(), fallback_lang: if crate::client::ui_language(&s) == "pt-BR" { Lang::PtBr } else { Lang::En } };
+        let target = NoteTarget { vault, folder: s.meetings.folder.clone(), fallback_lang: if crate::client::ui_language(&s) == "pt-BR" { Lang::PtBr } else { Lang::En }, force_lang: crate::client::ai_language(&s) };
         session::write_note(journal, &client.gateway(), &target, &CancellationToken::new()).await
     }
 
