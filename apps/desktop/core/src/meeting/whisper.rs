@@ -8,6 +8,7 @@
 
 use super::audio::wav;
 use crate::ai::AiError;
+use crate::types::Lang;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -43,6 +44,33 @@ struct Inner {
     last_error: String,
     #[cfg(windows)]
     job: Option<crate::local::server::job::Job>,
+}
+
+/// What `transcribe_detect` heard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heard {
+    pub text: String,
+    /// The language the text came out in, when it is Portuguese or English.
+    pub lang: Option<Lang>,
+    /// Which of the two was likelier, when the model said.
+    pub likelier: Option<Lang>,
+}
+
+impl Heard {
+    pub fn from_json(v: &serde_json::Value) -> Heard {
+        let code = |c: &str| match c {
+            "pt" | "portuguese" => Some(Lang::PtBr),
+            "en" | "english" => Some(Lang::En),
+            _ => None,
+        };
+        let lang = v["detected_language"].as_str().or(v["language"].as_str()).and_then(code);
+        let probs = &v["language_probabilities"];
+        let likelier = match (probs["pt"].as_f64(), probs["en"].as_f64()) {
+            (Some(pt), Some(en)) => Some(if pt >= en { Lang::PtBr } else { Lang::En }),
+            _ => lang,
+        };
+        Heard { text: v["text"].as_str().unwrap_or_default().trim().to_string(), lang, likelier }
+    }
 }
 
 pub struct WhisperServer {
@@ -217,6 +245,33 @@ impl WhisperServer {
         Ok(v["text"].as_str().unwrap_or_default().trim().to_string())
     }
 
+    /// Transcribes with the language left to the model, and says which it
+    /// heard: the language it decoded in, and whether Portuguese or English
+    /// was likelier (from its language probabilities). On a short phrase the
+    /// model often decodes in some third language; the caller then asks again
+    /// in the likelier of the two.
+    pub async fn transcribe_detect(&self, samples: &[f32], prompt: &str) -> Result<Heard, AiError> {
+        let base = self.ensure_started()?;
+        let file = reqwest::multipart::Part::bytes(wav(samples)).file_name("a.wav").mime_str("audio/wav").map_err(|e| AiError::Unavailable(e.to_string()))?;
+        let mut form = reqwest::multipart::Form::new()
+            .part("file", file)
+            .text("response_format", "verbose_json")
+            .text("temperature", "0")
+            .text("language", "auto");
+        if !prompt.is_empty() {
+            form = form.text("prompt", prompt.to_string());
+        }
+        let resp = self.http.post(format!("{base}/inference")).multipart(form).send().await.map_err(|e| AiError::Unavailable(e.to_string()))?;
+        if !resp.status().is_success() {
+            return Err(AiError::Unavailable(format!("transcription failed: HTTP {}", resp.status())));
+        }
+        let v: serde_json::Value = resp.json().await.map_err(|e| AiError::BadOutput(e.to_string()))?;
+        if let Some(e) = v["error"].as_str() {
+            return Err(AiError::BadOutput(e.into()));
+        }
+        Ok(Heard::from_json(&v))
+    }
+
     pub fn stop(&self) {
         let mut g = self.inner.lock().unwrap();
         if let Some(mut c) = g.child.take() {
@@ -240,6 +295,15 @@ fn backoff(crashes: u32) -> Duration {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heard_picks_portuguese_or_english() {
+        let v = serde_json::json!({ "text": " olá ", "detected_language": "pt", "language_probabilities": { "pt": 0.7, "en": 0.2, "ja": 0.1 } });
+        assert_eq!(Heard::from_json(&v), Heard { text: "olá".into(), lang: Some(Lang::PtBr), likelier: Some(Lang::PtBr) });
+        // Decoded in Japanese, but Portuguese beat English.
+        let v = serde_json::json!({ "text": "こんにちは", "detected_language": "ja", "language_probabilities": { "ja": 0.5, "pt": 0.3, "en": 0.1 } });
+        assert_eq!(Heard::from_json(&v), Heard { text: "こんにちは".into(), lang: None, likelier: Some(Lang::PtBr) });
+    }
 
     #[tokio::test]
     async fn reports_a_missing_binary() {

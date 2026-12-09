@@ -34,6 +34,16 @@ export function MeetingSection({ draft, edit }: { draft: Settings; edit: (patch:
             <span className="hint">{t.meetingsFolderHint(m.folder || "Meeting Notes")}</span>
           </label>
 
+          <label className="field">
+            <span className="field-label">{t.meetingsLanguage}</span>
+            <select className="input" value={m.language} onChange={(e) => set({ language: e.target.value as MeetingSettings["language"] })}>
+              <option value="">{t.meetingsLanguageAuto}</option>
+              <option value="pt-BR">Português</option>
+              <option value="en">English</option>
+            </select>
+            <span className="hint">{t.meetingsLanguageHint}</span>
+          </label>
+
           {models && <TranscriptionModels models={models} />}
 
           <div className="field">

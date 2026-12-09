@@ -421,3 +421,15 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 /* Captions: who is on the call, under the bar. */
 .cc-people { margin: 0; padding: 4px 14px; font-size: 12px; color: rgba(255, 255, 255, 0.7); background: rgba(18, 20, 24, 0.7); border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: none; }
 .cc-who.named { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; font-size: 12px; }
+
+/* Captions: the bar's buttons are small icons, shown while the mouse is on the window. */
+.cc-bar { min-height: 34px; }
+.cc-actions { display: flex; align-items: center; gap: 2px; opacity: 0; transition: opacity 0.15s; }
+.captions:hover .cc-actions, .cc-actions:focus-within { opacity: 1; }
+.cc-bar .cc-icon { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 8px; font-size: 15px; }
+.cc-icon.stop { color: #ff6b6b; }
+.cc-icon.stop:hover { background: rgba(229, 72, 77, 0.2); color: #ff8a8a; }
+.cc-spark { font-size: 13px; }
+.cc-spark.busy { animation: hud-pulse-text 1s ease-in-out infinite; }
+@keyframes hud-pulse-text { 50% { opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .cc-actions { transition: none; } .cc-spark.busy { animation: none; } }

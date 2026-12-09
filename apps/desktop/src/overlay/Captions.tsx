@@ -41,11 +41,17 @@ export function Captions() {
         <span className="cc-label grow" data-tauri-drag-region>
           {t.ccRecording(meeting.name || t.ccMeeting)} · {elapsed(meeting.started_at, now)}
         </span>
-        {meetings.answers && (
-          <button className="cc-btn" onClick={() => void ask()} disabled={asking}>{asking ? t.ccThinking : t.ccSuggest}</button>
-        )}
-        <button className="cc-btn stop" onClick={() => void commands.meetingToggle()}>{t.ccStop}</button>
-        <button className="cc-icon" onClick={() => void commands.meetingHideCaptions()} aria-label={t.ccHide}>–</button>
+        <span className="cc-actions">
+          {meetings.answers && (
+            <button className="cc-icon" onClick={() => void ask()} disabled={asking} title={asking ? t.ccThinking : t.ccSuggest} aria-label={asking ? t.ccThinking : t.ccSuggest}>
+              <span className={asking ? "cc-spark busy" : "cc-spark"} aria-hidden="true">✦</span>
+            </button>
+          )}
+          <button className="cc-icon stop" onClick={() => void commands.meetingToggle()} title={t.ccStop} aria-label={t.ccStop}>
+            <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" fill="currentColor" /></svg>
+          </button>
+          <button className="cc-icon" onClick={() => void commands.meetingHideCaptions()} title={t.ccHide} aria-label={t.ccHide}>–</button>
+        </span>
       </div>
       {meetings.captions && meeting.participants.length > 0 && (
         <p className="cc-people" data-tauri-drag-region>{t.ccOnCall(people(meeting.participants))}</p>

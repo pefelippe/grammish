@@ -53,8 +53,11 @@ pub struct SessionConfig {
     pub gateway: Arc<Gateway>,
     /// Names and words to spell right.
     pub vocabulary: String,
-    /// The meeting's language, for the transcription; None finds it.
+    /// The meeting's language, for the transcription; None finds it:
+    /// Portuguese or English, decided after a few phrases agree.
     pub lang: Option<Lang>,
+    /// The likelier of the two until the meeting says (the app's language).
+    pub hint: Lang,
     /// The language of the suggested answers; None uses the meeting's.
     pub answer_lang: Option<Lang>,
     /// Suggest answers to questions from the others.
@@ -86,7 +89,10 @@ struct Shared {
     settled: Mutex<[u64; 2]>,
     wake: Notify,
     stopping: AtomicBool,
+    /// The meeting's language once known: set, or found by `votes`.
     lang: Mutex<Option<Lang>>,
+    /// The language each long enough phrase was heard in, while not known.
+    votes: Mutex<Vec<Lang>>,
     /// Final lines so far, for answers and the language.
     lines: Mutex<Vec<Line>>,
     answering: AtomicBool,
@@ -167,6 +173,7 @@ impl Session {
             wake: Notify::new(),
             stopping: AtomicBool::new(false),
             lang: Mutex::new(cfg.lang),
+            votes: Mutex::new(Vec::new()),
             lines: Mutex::new(Vec::new()),
             answering: AtomicBool::new(false),
             cancel: CancellationToken::new(),
@@ -256,7 +263,8 @@ async fn live_worker(shared: Arc<Shared>, cfg: Arc<SessionConfig>, events: Arc<d
             }
             continue;
         };
-        let lang = whisper_lang(*shared.lang.lock().unwrap());
+        let locked = *shared.lang.lock().unwrap();
+        let lang = whisper_lang(Some(guess(&shared, &cfg)));
         match job {
             Job::Partial(p) => {
                 if shared.settled.lock().unwrap()[slot(p.speaker)] >= p.id {
@@ -282,7 +290,11 @@ async fn live_worker(shared: Arc<Shared>, cfg: Arc<SessionConfig>, events: Arc<d
                     continue;
                 }
                 let text = loop {
-                    match cfg.live.transcribe(&f.samples, lang, &cfg.vocabulary).await {
+                    let heard = match locked {
+                        Some(_) => cfg.live.transcribe(&f.samples, lang, &cfg.vocabulary).await,
+                        None => detect_and_transcribe(&shared, &cfg, &f.samples).await,
+                    };
+                    match heard {
                         Ok(t) => {
                             warned = false;
                             break Some(t);
@@ -317,10 +329,6 @@ async fn live_worker(shared: Arc<Shared>, cfg: Arc<SessionConfig>, events: Arc<d
                 {
                     let mut lines = shared.lines.lock().unwrap();
                     lines.push(line.clone());
-                    let mut lang = shared.lang.lock().unwrap();
-                    if lang.is_none() && lines.iter().map(|l| l.text.len()).sum::<usize>() > 200 {
-                        *lang = language_of(&lines);
-                    }
                 }
                 if cfg.answers && is_question(&line) {
                     ask(shared.clone(), cfg.clone(), events.clone(), line.clone());
@@ -362,6 +370,47 @@ fn ask(shared: Arc<Shared>, cfg: Arc<SessionConfig>, events: Arc<dyn Events>, qu
     });
 }
 
+/// Phrases shorter than this don't vote on the meeting's language: the model
+/// guesses wrong too often on them.
+const VOTE_MIN_SAMPLES: usize = 2 * super::audio::RATE as usize;
+/// This many phrases in a row in one language settle it.
+const VOTES_TO_SETTLE: usize = 3;
+
+/// The language to transcribe in: the meeting's once known, else the last
+/// one heard, else the hint.
+fn guess(shared: &Shared, cfg: &SessionConfig) -> Lang {
+    shared.lang.lock().unwrap().or_else(|| shared.votes.lock().unwrap().last().copied()).unwrap_or(cfg.hint)
+}
+
+/// While the meeting's language isn't known: lets the model find it, and if
+/// it decoded in neither Portuguese nor English (it does, on short phrases),
+/// transcribes again in the likelier of the two.
+async fn detect_and_transcribe(shared: &Shared, cfg: &SessionConfig, samples: &[f32]) -> Result<String, AiError> {
+    let heard = cfg.live.transcribe_detect(samples, &cfg.vocabulary).await?;
+    let lang = heard.lang.or(heard.likelier).unwrap_or_else(|| guess(shared, cfg));
+    if samples.len() >= VOTE_MIN_SAMPLES {
+        vote(shared, lang);
+    }
+    if heard.lang.is_some() {
+        return Ok(heard.text);
+    }
+    cfg.live.transcribe(samples, whisper_lang(Some(lang)), &cfg.vocabulary).await
+}
+
+fn vote(shared: &Shared, lang: Lang) {
+    let mut votes = shared.votes.lock().unwrap();
+    votes.push(lang);
+    if let Some(l) = settled(&votes) {
+        *shared.lang.lock().unwrap() = Some(l);
+    }
+}
+
+/// The language the last phrases agree on, if they do.
+fn settled(votes: &[Lang]) -> Option<Lang> {
+    let last = votes.len().checked_sub(VOTES_TO_SETTLE).map(|i| &votes[i..])?;
+    last.iter().all(|l| *l == last[0]).then_some(last[0])
+}
+
 /// Finished phrases waiting for the notes model beyond this use the live
 /// text, so a slow computer still ends the meeting on time.
 const NOTES_BACKLOG: usize = 12;
@@ -369,7 +418,7 @@ const NOTES_BACKLOG: usize = 12;
 async fn notes_worker(shared: Arc<Shared>, cfg: Arc<SessionConfig>, mut journal: Journal, mut rx: tokio::sync::mpsc::UnboundedReceiver<(Line, Vec<f32>)>) -> std::io::Result<Journal> {
     while let Some((mut line, samples)) = rx.recv().await {
         if let Some(notes) = cfg.notes.as_ref().filter(|_| rx.len() < NOTES_BACKLOG && !shared.cancel.is_cancelled()) {
-            let lang = whisper_lang(*shared.lang.lock().unwrap());
+            let lang = whisper_lang(Some(guess(&shared, &cfg)));
             if let Ok(Some(text)) = notes.transcribe(&samples, lang, &cfg.vocabulary).await.map(|t| clean(&t)) {
                 line.text = text;
             }
@@ -430,6 +479,14 @@ pub fn local_now() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn three_phrases_in_a_row_settle_the_language() {
+        use Lang::{En, PtBr};
+        assert_eq!(settled(&[PtBr, PtBr]), None);
+        assert_eq!(settled(&[PtBr, En, PtBr]), None);
+        assert_eq!(settled(&[En, PtBr, PtBr, PtBr]), Some(PtBr));
+    }
     use crate::meeting::whisper::WhisperConfig;
 
     #[derive(Default)]
@@ -466,6 +523,7 @@ mod tests {
             gateway: Arc::new(Gateway::new(None)),
             vocabulary: String::new(),
             lang: Some(Lang::En),
+            hint: Lang::En,
             answer_lang: None,
             answers: false,
             web: false,

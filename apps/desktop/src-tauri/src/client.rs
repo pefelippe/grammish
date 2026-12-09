@@ -79,11 +79,13 @@ pub struct MeetingSettings {
     pub web_search: bool,
     /// What the person wants the answers to know: their product, clients.
     pub background: String,
+    /// The language spoken: "" = Portuguese or English, found as it goes.
+    pub language: String,
 }
 
 impl Default for MeetingSettings {
     fn default() -> Self {
-        Self { enabled: false, auto_start: true, captions: true, vault: String::new(), folder: "Meeting Notes".into(), answers: false, web_search: false, background: String::new() }
+        Self { enabled: false, auto_start: true, captions: true, vault: String::new(), folder: "Meeting Notes".into(), answers: false, web_search: false, background: String::new(), language: String::new() }
     }
 }
 
@@ -147,7 +149,7 @@ impl Client {
         if !TONES.contains(&s.tone.as_str()) {
             return Err("Unknown tone.".into());
         }
-        if [&s.ui_language, &s.ai_language, &s.dictation.write_in].iter().any(|l| !["", "en", "pt-BR"].contains(&l.as_str())) {
+        if [&s.ui_language, &s.ai_language, &s.dictation.write_in, &s.meetings.language].iter().any(|l| !["", "en", "pt-BR"].contains(&l.as_str())) {
             return Err("Unknown language.".into());
         }
         s.meetings.vault = s.meetings.vault.trim().to_string();

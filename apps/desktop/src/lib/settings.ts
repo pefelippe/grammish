@@ -23,7 +23,7 @@ const DEFAULTS: SettingsState = {
     ai_language: "",
     overlay: true,
     spelling_only: false,
-    meetings: { enabled: false, auto_start: true, captions: true, vault: "", folder: "Meeting Notes", answers: false, web_search: false, background: "" },
+    meetings: { enabled: false, auto_start: true, captions: true, vault: "", folder: "Meeting Notes", answers: false, web_search: false, background: "", language: "" },
     dictation: { enabled: true, write_in: "" },
   },
   lang: "en",

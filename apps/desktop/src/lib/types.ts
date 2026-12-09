@@ -82,6 +82,7 @@ export interface MeetingSettings {
   answers: boolean; // suggest answers to questions from the others
   web_search: boolean; // with the person's Claude key
   background: string; // what the answers should know
+  language: "" | "en" | "pt-BR"; // spoken; "" = Portuguese or English, found as it goes
 }
 
 export interface MeetingStatus {

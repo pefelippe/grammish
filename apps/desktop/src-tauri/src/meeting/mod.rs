@@ -279,7 +279,12 @@ impl Meetings {
             notes,
             gateway: client.gateway(),
             vocabulary,
-            lang: None,
+            lang: match s.meetings.language.as_str() {
+                "en" => Some(Lang::En),
+                "pt-BR" => Some(Lang::PtBr),
+                _ => None,
+            },
+            hint: if crate::client::ui_language(&s) == "pt-BR" { Lang::PtBr } else { Lang::En },
             answer_lang: crate::client::ai_language(&s),
             answers: s.meetings.answers,
             web: s.meetings.web_search,
