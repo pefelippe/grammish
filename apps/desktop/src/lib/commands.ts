@@ -8,7 +8,8 @@ export const commands = {
   saveSettings: (settings: Settings) => invoke<Settings>("save_settings", { settings }),
   setTone: (tone: Tone) => invoke<Settings>("set_tone", { tone }),
   listProviders: () => invoke<ProvidersResponse>("list_providers"),
-  rewrite: (text: string, appName: string, tone: Tone) => invoke<RewriteResult>("rewrite", { text, appName, tone }),
+  rewrite: (text: string, appName: string, tone: Tone, translate?: "auto" | "en" | "pt-BR") =>
+    invoke<RewriteResult>("rewrite", { text, appName, tone, translate: translate ?? null }),
   explain: (original: string, replacement: string, sentence: string) => invoke<string>("explain", { original, replacement, sentence }),
   listModels: (provider: string, key: string) => invoke<string[]>("list_models", { provider, key }),
   openKeyPage: (provider: string) => invoke<void>("open_key_page", { provider }),

@@ -151,6 +151,9 @@ export interface ProvidersResponse {
 export interface RewriteResult {
   rewrite: string;
   summary: string;
+  /** The text's language, and for a translation the one it was written in. */
+  from: Lang | "auto";
+  to: "en" | "pt-BR" | null;
 }
 
 export const PROVIDER_LABEL: Record<string, string> = { local: "On this computer", anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };

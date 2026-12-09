@@ -1,12 +1,13 @@
 # Pacote de prompt: rewrite (o texto inteiro no tom escolhido).
 [pack]
 task = "rewrite"
-version = "0.1.0"
+version = "0.2.0"
 
 user_template = """
 <language>{language}</language>
 <explain_in>{explain_in}</explain_in>
 <target_tone>{tone}</target_tone>
+<translate_to>{translate_to}</translate_to>
 <app>{category}</app>
 <text>
 {text}

@@ -29,6 +29,10 @@ export function IconX() {
   return <svg width="14" height="14" viewBox="0 0 24 24" {...stroke} strokeWidth={2.2}><path d="M6 6l12 12M18 6 6 18" /></svg>;
 }
 
+export function IconTranslate() {
+  return <svg width="15" height="15" viewBox="0 0 24 24" {...stroke} strokeWidth={2}><path d="M4 5h8M8 3v2M5.5 5c.8 3 3 5.5 6 7M10.5 5c-.8 3-3.2 6-6.5 8" /><path d="M13 21l4-9 4 9M14.5 18h5" /></svg>;
+}
+
 export function IconFolder() {
   return <svg width="18" height="18" viewBox="0 0 24 24" {...stroke} strokeWidth={1.9}><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>;
 }

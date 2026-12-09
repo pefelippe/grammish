@@ -70,8 +70,8 @@ export function dismissSuggestion(id: number) {
 export const useMarks = () => useStore(marksStore);
 export const usePopover = () => useStore(popoverStore);
 
-// The selection window: a "Review" button by the selected text, which grows
-// into a card with a rewrite that can replace the selection.
+// The selection window: "Review" and "Translate" buttons by the selected
+// text, which grow into a card with a rewrite that can replace the selection.
 
 export interface SelectionView {
   app: string;
@@ -79,18 +79,35 @@ export interface SelectionView {
   mode: "chip" | "card";
 }
 
+/** Review rewrites in the tone; translate writes it in the other language. */
+export type CardKind = "review" | "translate";
+/** "auto": English for Portuguese text, Portuguese for English. */
+export type TranslateTo = "auto" | "en" | "pt-BR";
+
 export interface SelectionState {
   view: SelectionView | null;
-  /** The rewrite of the selected text, started when the card opens. */
-  rewrite: Promise<Result<RewriteResult>> | null;
+  kind: CardKind;
+  to: TranslateTo;
+  /** Results already asked for this selection, by kind and target, so switching back does not ask again. */
+  results: Partial<Record<string, Promise<Result<RewriteResult>>>>;
   error: string;
   replacing: boolean;
 }
 
-export const selectionStore = createStore<SelectionState>({ view: null, rewrite: null, error: "", replacing: false });
+const EMPTY: SelectionState = { view: null, kind: "review", to: "auto", results: {}, error: "", replacing: false };
+export const selectionStore = createStore<SelectionState>(EMPTY);
 
-function rewriteOf(view: SelectionView): Promise<Result<RewriteResult>> {
-  return settle(loadSettings().then((s) => commands.rewrite(view.text, view.app, s.settings.tone)));
+export const resultKey = (kind: CardKind, to: TranslateTo) => (kind === "review" ? "review" : `translate:${to}`);
+
+/** Starts the result for the card's current kind, unless it is already there. */
+function withResult(s: SelectionState): SelectionState {
+  const view = s.view;
+  if (!view || view.mode !== "card") return s;
+  const key = resultKey(s.kind, s.to);
+  if (s.results[key]) return s;
+  const translate = s.kind === "translate" ? s.to : undefined;
+  const result = settle(loadSettings().then((x) => commands.rewrite(view.text, view.app, x.settings.tone, translate)));
+  return { ...s, results: { ...s.results, [key]: result } };
 }
 
 /** Listens to Rust for the selection window. Call once, before the first render. */
@@ -100,18 +117,25 @@ export function startSelectionBridge() {
     selectionStore.set((s) => {
       const view = e.payload;
       const same = s.view?.text === view.text;
-      const rewrite = view.mode === "card" ? (same && s.rewrite) || rewriteOf(view) : null;
-      return { view, rewrite, error: same ? s.error : "", replacing: same && s.replacing };
+      const kept = same ? s : { ...EMPTY, kind: s.kind };
+      return withResult({ ...kept, view });
     }),
   );
-  win.listen("selection:hide", () => selectionStore.set({ view: null, rewrite: null, error: "", replacing: false }));
+  win.listen("selection:hide", () => selectionStore.set(EMPTY));
   win.listen<{ error: string }>("selection:result", (e) =>
     selectionStore.set((s) => ({ ...s, replacing: false, error: e.payload.error })),
   );
 }
 
-export function expandSelection() {
+/** Grows the buttons into the card, open on `kind`. */
+export function expandSelection(kind: CardKind) {
+  selectionStore.set((s) => ({ ...s, kind, to: "auto" }));
   void invoke("expand_selection");
+}
+
+/** Switches the open card to review, or to translate toward `to`. */
+export function showCard(kind: CardKind, to: TranslateTo = "auto") {
+  selectionStore.set((s) => withResult({ ...s, kind, to, error: "" }));
 }
 
 export function closeSelection() {

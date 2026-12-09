@@ -1,8 +1,9 @@
 //! Suggestions over the text. A transparent, click-through window laid over
 //! the field draws a wavy underline under each suggestion, and resting the
 //! mouse on one opens a small popover window above it with the fix.
-//! Selecting text shows a small "Review" button next to it; it grows into a
-//! card with a rewrite that can replace the selection.
+//! Selecting text shows small "Review" and "Translate" buttons next to it;
+//! they grow into a card with a rewrite or a translation that can replace
+//! the selection.
 //!
 //! Runs on the monitor thread, which owns UI Automation. Both windows are
 //! created once, never take focus, and are "hidden" by moving them off screen
@@ -29,7 +30,7 @@ const LAYOUT_EVERY: Duration = Duration::from_millis(200);
 const OPEN_AFTER: Duration = Duration::from_millis(120);
 const CLOSE_AFTER: Duration = Duration::from_millis(400);
 /// The selection button and card, in logical pixels.
-const CHIP_W: f64 = 120.0;
+const CHIP_W: f64 = 230.0;
 const CHIP_H: f64 = 44.0;
 const CARD_W: f64 = 380.0;
 const CARD_H: f64 = 280.0;

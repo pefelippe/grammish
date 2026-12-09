@@ -166,6 +166,8 @@ pub struct RewriteRequest {
     pub lang: Lang,
     pub tone: Tone,
     pub explain_in: Lang,
+    /// Write the rewrite in this language instead of the text's: a translation.
+    pub translate_to: Option<Lang>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]

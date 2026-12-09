@@ -225,18 +225,39 @@ pub fn list_providers() -> serde_json::Value {
     serde_json::json!({ "providers": providers, "default_provider": crate::ai::LOCAL })
 }
 
-/// Rewrites the whole text in the given tone.
+/// A rewrite, with the languages it went from and to (`to` only for a translation).
+#[derive(Serialize)]
+pub struct RewriteOut {
+    rewrite: String,
+    summary: String,
+    from: &'static str,
+    to: Option<&'static str>,
+}
+
+/// Rewrites the whole text in the given tone. `translate` ("auto", "en" or
+/// "pt-BR") writes it in another language: "auto" picks English for a
+/// Portuguese text and Portuguese for an English one.
 #[tauri::command]
-pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: String, tone: String) -> Result<grammish_core::types::Rewrite, String> {
+pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: String, tone: String, translate: Option<String>) -> Result<RewriteOut, String> {
     let s = client.settings();
+    let lang = grammish_core::lang::detect(&text).unwrap_or(Lang::Auto);
+    let translate_to = match translate.as_deref() {
+        None | Some("") => None,
+        Some("en") => Some(Lang::En),
+        Some("pt-BR") => Some(Lang::PtBr),
+        Some(_) => Some(if lang == Lang::En { Lang::PtBr } else { Lang::En }),
+    };
     let req = RewriteRequest {
-        lang: grammish_core::lang::detect(&text).unwrap_or(Lang::Auto),
+        lang,
+        translate_to,
         text,
         app: app_name,
         tone: Tone::parse(&tone),
         explain_in: explain_language(&s),
     };
-    client.gateway().rewrite(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())
+    let out = client.gateway().rewrite(&req, &CancellationToken::new()).await.map_err(|e| e.to_string())?;
+    let from = if lang == Lang::Auto { translate_to.map_or("auto", |t| if t == Lang::En { "pt-BR" } else { "en" }) } else { lang.as_str() };
+    Ok(RewriteOut { rewrite: out.rewrite, summary: out.summary, from, to: translate_to.map(|l| l.as_str()) })
 }
 
 /// Why a suggestion is right, asked for when the person opens it.

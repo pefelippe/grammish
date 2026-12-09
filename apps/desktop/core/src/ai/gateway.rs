@@ -196,6 +196,7 @@ impl Gateway {
             ("language", req.lang.as_str()),
             ("explain_in", req.explain_in.as_str()),
             ("tone", req.tone.as_str()),
+            ("translate_to", req.translate_to.map_or("none", |l| l.as_str())),
             ("category", Category::from_app(&req.app).as_str()),
             ("text", text),
         ]);
@@ -204,9 +205,12 @@ impl Gateway {
         if out.rewrite.trim().is_empty() {
             return Err(AiError::BadOutput("empty rewrite".into()));
         }
-        // Links, numbers, @mentions and code must come through unchanged.
+        // Links, numbers, @mentions and code must come through unchanged. A
+        // translation may write numbers the other language's way ("2,5" →
+        // "2.5", "15h" → "3 PM"), so it is not held to them.
         let words = self.words.read().unwrap().clone();
-        if let Some(lost) = protect(text, &words).spans.into_iter().find(|span| !out.rewrite.contains(span.as_str())) {
+        let spans = protect(text, &words).spans.into_iter().filter(|span| req.translate_to.is_none() || !span.starts_with(|c: char| c.is_ascii_digit()));
+        if let Some(lost) = spans.into_iter().find(|span| !out.rewrite.contains(span.as_str())) {
             return Err(AiError::BadOutput(format!("the rewrite dropped \"{lost}\"")));
         }
         Ok(out)
