@@ -38,7 +38,8 @@
     "createUpdaterArtifacts": true,
     "resources": {
       "llama/*": "llama/",
-      "dicts/*": "dicts/"
+      "dicts/*": "dicts/",
+      "whisper/*": "whisper/"
     }
   },
   "plugins": {

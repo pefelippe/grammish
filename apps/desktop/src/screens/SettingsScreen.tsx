@@ -3,6 +3,7 @@ import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
 import { DebugPanel } from "../components/DebugPanel";
 import { PersonalSection } from "../components/PersonalSection";
+import { MeetingSection } from "../components/MeetingSection";
 import { ModelDownload } from "../components/ModelSetup";
 import { gb, useLocal } from "../lib/local";
 import { useT } from "../i18n";
@@ -73,6 +74,8 @@ export function SettingsScreen({ providers, onClose }: { providers: Promise<Resu
           </select>
         </label>
 
+        <hr className="divider" />
+        <MeetingSection draft={draft} edit={edit} />
         <hr className="divider" />
         <PersonalSection />
         <hr className="divider" />

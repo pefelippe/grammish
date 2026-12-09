@@ -231,7 +231,13 @@ impl Gateway {
     /// One call with a pack's prefix and schema, retried once; returns the
     /// parsed JSON. For rewrite and explain.
     #[allow(clippy::too_many_arguments)]
-    async fn ask(&self, engine: &dyn Engine, pack: &Pack, name: &'static str, lang: Lang, user: String, input_tokens: u32, cancel: &CancellationToken) -> Result<serde_json::Value, AiError> {
+    pub(crate) async fn ask(&self, engine: &dyn Engine, pack: &Pack, name: &'static str, lang: Lang, user: String, input_tokens: u32, cancel: &CancellationToken) -> Result<serde_json::Value, AiError> {
+        self.ask_within(engine, pack, name, lang, user, input_tokens, LONG_DEADLINE, cancel).await
+    }
+
+    /// `ask` with its own deadline, for work nobody waits on (meeting notes).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) async fn ask_within(&self, engine: &dyn Engine, pack: &Pack, name: &'static str, lang: Lang, user: String, input_tokens: u32, deadline: Duration, cancel: &CancellationToken) -> Result<serde_json::Value, AiError> {
         let variant = pack.variant(engine.size().as_str(), lang);
         let mut messages = pack.prefix(variant);
         messages.push(Message::new(Role::User, user));
@@ -247,7 +253,7 @@ impl Gateway {
         let mut last = AiError::Timeout;
         for _ in 0..2 {
             let started = Instant::now();
-            let result = self.call(engine, &req, LONG_DEADLINE, cancel).await.and_then(|out| {
+            let result = self.call(engine, &req, deadline, cancel).await.and_then(|out| {
                 let v = extract_json(&out.text).ok_or_else(|| AiError::BadOutput(format!("not JSON: {}", out.text.chars().take(120).collect::<String>())));
                 self.record(name, engine, &version, Some(&out), started.elapsed().as_millis() as u64, if v.is_ok() { "ok" } else { "bad output" });
                 v

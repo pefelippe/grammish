@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DebugInfo, Lang, LocalStatus, Personal, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
+import type { DebugInfo, Lang, LocalStatus, MeetingModels, MeetingStatus, Personal, ProvidersResponse, RewriteResult, Settings, Tone } from "./types";
 
 /** Typed wrappers over the Tauri commands registered in src-tauri/src/lib.rs. */
 export const commands = {
@@ -23,6 +23,15 @@ export const commands = {
   setAppOff: (app: string, off: boolean) => invoke<Personal>("set_app_off", { app, off }),
   recordDismiss: (original: string, replacement: string) => invoke<void>("record_dismiss", { original, replacement }),
   forgetDismissed: () => invoke<Personal>("forget_dismissed"),
+  meetingStatus: () => invoke<MeetingStatus>("meeting_status"),
+  meetingModels: () => invoke<MeetingModels>("meeting_models"),
+  meetingDownload: () => invoke<void>("meeting_download"),
+  meetingCancelDownload: () => invoke<void>("meeting_cancel_download"),
+  meetingToggle: () => invoke<MeetingStatus>("meeting_toggle"),
+  meetingAnswerNow: () => invoke<boolean>("meeting_answer_now"),
+  meetingHideCaptions: () => invoke<void>("meeting_hide_captions"),
+  meetingShowCaptions: () => invoke<void>("meeting_show_captions"),
+  meetingOpenNote: (path: string) => invoke<void>("meeting_open_note", { path }),
 };
 
 /** A finished call: the value, or the error message the Rust side returned. */

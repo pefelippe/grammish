@@ -5,6 +5,7 @@
 use super::openai::parse_completion;
 use super::{http_error, send_error, Capabilities, Engine, GenOutput, GenRequest, Health, ModelSize};
 use crate::ai::error::AiError;
+use crate::meeting::Source;
 use crate::prompts::Role;
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -188,6 +189,97 @@ impl Engine for Remote {
             Health::Ok
         }
     }
+
+    fn can_search(&self) -> bool {
+        self.provider == Provider::Anthropic && !self.key.is_empty()
+    }
+
+    /// Claude with its web search tool. A long search can pause the turn;
+    /// it is resumed a couple of times.
+    async fn search(&self, system: &str, user: &str) -> Result<(String, Vec<Source>), AiError> {
+        if !self.can_search() {
+            return Err(AiError::Unavailable("this engine can't search the web".into()));
+        }
+        let mut messages = vec![json!({ "role": "user", "content": user })];
+        for _ in 0..3 {
+            let body = json!({
+                "model": self.model,
+                "max_tokens": 2048,
+                "system": system,
+                "messages": messages,
+                "tools": [{ "type": web_search_type(&self.model), "name": "web_search", "max_uses": 3 }],
+            });
+            let resp = self
+                .http
+                .post("https://api.anthropic.com/v1/messages")
+                .header("x-api-key", &self.key)
+                .header("anthropic-version", "2023-06-01")
+                .timeout(Duration::from_secs(90))
+                .json(&body)
+                .send()
+                .await
+                .map_err(send_error)?;
+            let status = resp.status().as_u16();
+            let text = resp.text().await.map_err(send_error)?;
+            if !(200..300).contains(&status) {
+                return Err(http_error(status, &text));
+            }
+            let v: Value = serde_json::from_str(&text).map_err(|e| AiError::BadOutput(e.to_string()))?;
+            if v["stop_reason"] == "pause_turn" {
+                messages.push(json!({ "role": "assistant", "content": v["content"] }));
+                continue;
+            }
+            return parse_search(&v);
+        }
+        Err(AiError::Timeout)
+    }
+}
+
+/// The web search tool for the model: the version with dynamic filtering
+/// needs Claude 4.6 or later.
+fn web_search_type(model: &str) -> &'static str {
+    let old = ["claude-3", "claude-opus-4-0", "claude-opus-4-1", "claude-opus-4-5", "claude-sonnet-4-0", "claude-sonnet-4-5", "claude-haiku-4-5", "claude-sonnet-4-2", "claude-opus-4-2"];
+    if old.iter().any(|p| model.starts_with(p)) {
+        "web_search_20250305"
+    } else {
+        "web_search_20260318"
+    }
+}
+
+/// The answer's text, and the pages it cites (or, without citations, the
+/// pages the search found).
+fn parse_search(v: &Value) -> Result<(String, Vec<Source>), AiError> {
+    if v["stop_reason"] == "refusal" {
+        return Err(AiError::Refused);
+    }
+    let blocks = v["content"].as_array().cloned().unwrap_or_default();
+    let mut text = String::new();
+    let mut sources: Vec<Source> = Vec::new();
+    fn add(sources: &mut Vec<Source>, title: &Value, url: &Value) {
+        if let Some(url) = url.as_str() {
+            if !sources.iter().any(|s| s.url == url) {
+                sources.push(Source { title: title.as_str().unwrap_or(url).to_string(), url: url.to_string() });
+            }
+        }
+    }
+    for b in &blocks {
+        if b["type"] == "text" {
+            text.push_str(b["text"].as_str().unwrap_or_default());
+            for c in b["citations"].as_array().into_iter().flatten() {
+                add(&mut sources, &c["title"], &c["url"]);
+            }
+        }
+    }
+    if sources.is_empty() {
+        for b in blocks.iter().filter(|b| b["type"] == "web_search_tool_result") {
+            // A list on success; an error object otherwise.
+            for r in b["content"].as_array().into_iter().flatten().take(3) {
+                add(&mut sources, &r["title"], &r["url"]);
+            }
+        }
+    }
+    sources.truncate(4);
+    Ok((text.trim().to_string(), sources))
 }
 
 fn parse_anthropic(v: &Value) -> Result<GenOutput, AiError> {
@@ -246,6 +338,25 @@ mod tests {
         let v = json!({ "candidates": [{ "content": { "parts": [{ "text": "{\"a\":1}" }] }, "finishReason": "STOP" }] });
         assert_eq!(parse_gemini(&v).unwrap().text, "{\"a\":1}");
         assert_eq!(parse_gemini(&json!({ "promptFeedback": { "blockReason": "SAFETY" } })).unwrap_err(), AiError::Refused);
+    }
+
+    #[test]
+    fn reads_web_search_answers() {
+        let v = json!({ "stop_reason": "end_turn", "content": [
+            { "type": "server_tool_use", "name": "web_search", "input": { "query": "salesforce flow" } },
+            { "type": "web_search_tool_result", "content": [{ "type": "web_search_result", "title": "Flow", "url": "https://example.com/flow" }] },
+            { "type": "text", "text": "Sim, " },
+            { "type": "text", "text": "pelo Flow.", "citations": [{ "type": "web_search_result_location", "title": "Flow Builder", "url": "https://example.com/builder", "cited_text": "..." }] }
+        ] });
+        let (text, sources) = parse_search(&v).unwrap();
+        assert_eq!(text, "Sim, pelo Flow.");
+        assert_eq!(sources, vec![Source { title: "Flow Builder".into(), url: "https://example.com/builder".into() }]);
+        let v = json!({ "content": [{ "type": "web_search_tool_result", "content": { "type": "web_search_tool_result_error", "error_code": "max_uses_exceeded" } }, { "type": "text", "text": "Não sei." }] });
+        assert_eq!(parse_search(&v).unwrap(), ("Não sei.".to_string(), vec![]));
+        assert_eq!(web_search_type("claude-haiku-5-5"), "web_search_20260318");
+        assert_eq!(web_search_type("claude-haiku-4-5"), "web_search_20250305");
+        assert!(Remote::new(Provider::Anthropic, "k", "").can_search());
+        assert!(!Remote::new(Provider::OpenAi, "k", "").can_search());
     }
 
     #[test]

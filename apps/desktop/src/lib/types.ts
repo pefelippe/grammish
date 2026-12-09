@@ -61,6 +61,61 @@ export interface Settings {
   ui_language: "" | Lang; // "" = follow the computer
   overlay: boolean; // suggestions over the text
   spelling_only: boolean; // dictionaries only, the AI model off
+  meetings: MeetingSettings;
+}
+
+/** Meeting notes and captions (src-tauri/src/meeting/mod.rs). */
+export interface MeetingSettings {
+  enabled: boolean;
+  auto_start: boolean; // start on every call found
+  captions: boolean;
+  vault: string; // "" = the vault Obsidian has open
+  folder: string;
+  answers: boolean; // suggest answers to questions from the others
+  web_search: boolean; // with the person's Claude key
+  background: string; // what the answers should know
+}
+
+export interface MeetingStatus {
+  active: boolean;
+  app: string;
+  name: string;
+  title: string;
+  started_at: number;
+  manual: boolean;
+  writing: boolean;
+  last_note: string;
+  last_error: string;
+}
+
+export interface Vault {
+  path: string;
+  name: string;
+  open: boolean;
+}
+
+export interface MeetingModels {
+  installed: boolean; // the transcription server ships with the app
+  live: boolean; // the captions model is downloaded
+  notes: boolean; // the notes model is downloaded
+  downloading: boolean;
+  progress: DownloadProgress;
+  vaults: Vault[];
+}
+
+export interface Caption {
+  id: string;
+  speaker: "me" | "others";
+  text: string;
+  final: boolean;
+  start_ms: number;
+}
+
+export interface MeetingAnswer {
+  question: string;
+  answer: string;
+  sources: { title: string; url: string }[];
+  searched: boolean;
 }
 
 /** The person's words, the apps Grammish is off in, and changes muted by dismissing them. */

@@ -1,6 +1,7 @@
 mod ai;
 mod checker;
 mod client;
+mod meeting;
 mod models;
 mod monitor;
 mod overlay;
@@ -33,8 +34,9 @@ fn show_panel(app: &AppHandle) {
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "Open Grammish", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause or resume (Ctrl+Alt+G)", true, None::<&str>)?;
+    let meeting = MenuItem::with_id(app, "meeting", "Start or stop meeting notes", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Grammish", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &pause, &quit])?;
+    let menu = Menu::with_items(app, &[&show, &pause, &meeting, &quit])?;
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("Grammish")
         .menu(&menu)
@@ -47,6 +49,10 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
         "show" => show_panel(app),
         "pause" => toggle_pause(app),
+        "meeting" => {
+            let m = app.state::<Arc<meeting::Meetings>>().inner().clone();
+            tauri::async_runtime::spawn(async move { m.toggle().await });
+        }
         "quit" => app.exit(0),
         _ => {}
     });
@@ -110,20 +116,24 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(paused.clone())
         // Closing the panel hides it: Grammish keeps checking from the tray.
+        // The captions window too: the meeting goes on.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" {
+                if window.label() == "main" || window.label() == "captions" {
                     api.prevent_close();
                     let _ = window.hide();
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion, overlay::expand_selection, overlay::close_selection, overlay::replace_selection])
+        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion, overlay::expand_selection, overlay::close_selection, overlay::replace_selection, meeting::meeting_status, meeting::meeting_models, meeting::meeting_download, meeting::meeting_cancel_download, meeting::meeting_toggle, meeting::meeting_answer_now, meeting::meeting_hide_captions, meeting::meeting_show_captions, meeting::meeting_open_note])
         .setup(move |app| {
             let ai = Arc::new(ai::Ai::new(app.handle()));
             app.manage(ai.clone());
             let client = client::Client::load(app.handle(), ai);
             app.manage(client.clone());
+            let meetings = meeting::Meetings::new(app.handle());
+            app.manage(meetings.clone());
+            meetings.watch();
             if let Err(e) = app.global_shortcut().register(kill_switch) {
                 eprintln!("shortcut: {e}");
             }

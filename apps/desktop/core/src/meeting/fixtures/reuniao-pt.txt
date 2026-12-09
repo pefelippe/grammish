@@ -1,0 +1,46 @@
+Others: Bom dia, pessoal. Dá pra ouvir? Vamos começar que hoje a pauta é grande.
+Me: Bom dia, Carla. Tô ouvindo bem. Pode começar.
+Others: Então, a ideia hoje é fechar o plano de lançamento do módulo de integrações, revisar o orçamento do primeiro trimestre e decidir quem cuida do piloto com a Construtora Atlas.
+Others: Antes disso, o Marcos queria dar um update rápido sobre o time de suporte.
+Others: Isso, rapidinho. A gente fechou novembro com tempo médio de resposta de quatro horas, que é bem melhor que as nove horas de outubro. O que mais pesou foi a fila de chamados de integração com CRM.
+Me: Faz sentido, metade dos chamados que eu vi era sobre sincronização de contatos.
+Others: Exato. E é por isso que o módulo de integrações é prioridade.
+Others: Beleza. Então vamos pro lançamento. A data que a gente tinha falado era dez de fevereiro. Ainda dá?
+Me: Dá, mas com uma condição. O conector do HubSpot está pronto, o do Pipedrive está em teste, e o do Salesforce ainda nem começou.
+Others: Vocês sabem se o Salesforce tem uma API de eventos em tempo real? Porque o cliente da Atlas perguntou isso semana passada.
+Me: Tem sim, eles têm o Change Data Capture, mas precisa de licença Enterprise. Vou confirmar se a Atlas tem essa licença.
+Others: Ótimo. Então a proposta é lançar dia dez de fevereiro só com HubSpot e Pipedrive, e o Salesforce vem numa segunda fase?
+Me: Isso. Eu prefiro lançar com dois conectores bem feitos do que com três pela metade.
+Others: Concordo. Marcos?
+Others: Concordo também. Pro suporte é melhor, a gente treina o time em dois primeiro.
+Others: Fechado então. Lançamento dia dez de fevereiro com HubSpot e Pipedrive. Salesforce fica pra fase dois, previsão de abril.
+Others: Agora orçamento. O primeiro trimestre tem cento e vinte mil reais aprovados pra produto. Desse total, quarenta mil já estão comprometidos com infraestrutura.
+Me: E os outros oitenta?
+Others: A proposta era trinta mil pra contratar um desenvolvedor freelancer pro conector do Salesforce, vinte mil pra marketing do lançamento e trinta mil de reserva.
+Me: Eu acho trinta de reserva muito. Prefiro colocar mais dez no freelancer, porque o conector do Salesforce é o mais complexo.
+Others: Hum, faz sentido. Então quarenta pro freelancer, vinte pra marketing e vinte de reserva?
+Me: Isso.
+Others: Por mim tudo bem. Eu só preciso que alguém me mande o escopo do freelancer até sexta, pra eu abrir a vaga.
+Me: Eu mando. Escreve aí que fica comigo o escopo do freelancer até sexta.
+Others: Anotado. Agora o piloto com a Construtora Atlas. Quem vai ser o ponto focal?
+Others: Eu posso ser, eu já conheço o pessoal de TI deles. Sou o Marcos, aliás, pra quem tá anotando.
+Others: Perfeito, Marcos. O piloto começa quando?
+Others: Eu sugiro começar dia três de fevereiro, uma semana antes do lançamento, só com o conector do HubSpot que é o que eles usam hoje.
+Me: Boa. Assim a gente pega os problemas antes do lançamento oficial.
+Others: E qual o critério de sucesso do piloto?
+Me: Eu proporia três coisas. Sincronização de contatos sem erro por duas semanas, tempo de configuração menor que uma hora, e nota de satisfação acima de oito.
+Others: Gostei. Marcos, você consegue marcar a reunião de kickoff com eles?
+Others: Consigo. Vou marcar pra semana que vem, provavelmente quinta.
+Others: Outra coisa que eu queria levantar. O jurídico pediu pra gente revisar o contrato padrão por causa da LGPD, já que agora a gente vai guardar dados de contatos dos clientes dos nossos clientes.
+Me: Isso é importante. A gente precisa de um adendo de tratamento de dados, um DPA.
+Others: Exato. Quem puxa isso com o jurídico?
+Others: Pode deixar comigo, eu falo com a Juliana do jurídico ainda hoje.
+Others: Obrigada, Carla. Então resumindo as tarefas. Escopo do freelancer até sexta. Kickoff com a Atlas na semana que vem. Adendo de LGPD com o jurídico.
+Me: E eu também vou confirmar a licença Enterprise da Atlas pro Salesforce.
+Others: Verdade, tinha esquecido. Mais alguma coisa?
+Others: Só uma. A página de documentação dos conectores ainda está em inglês. Vale traduzir antes do lançamento?
+Me: Vale, a maioria dos clientes é brasileira. Mas dá pra usar o próprio time de suporte pra revisar a tradução.
+Others: Eu coloco duas pessoas do suporte nisso, a Bia e o Rafa. Fica pronto até trinta e um de janeiro.
+Others: Ótimo. Acho que é isso. Próxima reunião dia quinze, mesmo horário.
+Me: Perfeito. Obrigado, pessoal.
+Others: Valeu, até mais.

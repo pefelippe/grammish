@@ -1,0 +1,51 @@
+# Pacote de prompt: notes (anotações de uma parte da reunião, a partir da transcrição).
+[pack]
+task = "notes"
+version = "0.1.0"
+
+user_template = """
+<language>{language}</language>
+<meeting>{meeting}</meeting>
+<transcript>
+{transcript}
+</transcript>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "summary", "decisions", "actions"],
+  "properties": {
+    "title": { "type": "string" },
+    "summary": { "type": "array", "items": { "type": "string" } },
+    "decisions": { "type": "array", "items": { "type": "string" } },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "owner"],
+        "properties": { "task": { "type": "string" }, "owner": { "type": "string" } }
+      }
+    }
+  }
+}'''
+
+[sampling]
+temperature = 0.2
+top_k = 40
+# Saída máxima = tokens da transcrição × factor + extra.
+max_tokens_factor = 0.25
+max_tokens_extra = 400
+logprobs = false
+
+[budget]
+prefix_max_tokens = 600
+context_max_tokens = 0
+# Transcrição por chamada nos modelos pequenos (contexto de 4096).
+sentence_max_tokens = 1800
+
+[variants.any]
+size = "any"
+language = "any"
+system = "system.md"

@@ -6,6 +6,7 @@ import { useState } from "react";
 import mark from "../mark.svg";
 import { IconCheck, IconGear } from "../components/icons";
 import { Highlighted } from "../components/Highlighted";
+import { MeetingCard } from "../components/MeetingCard";
 import { PauseMenu } from "../components/PauseMenu";
 import { RewriteBox } from "../components/RewriteBox";
 import { ToneSwitch } from "../components/ToneSwitch";
@@ -30,6 +31,7 @@ export function MainScreen({ onOpenSettings }: { onOpenSettings: () => void }) {
   return (
     <div className="screen">
       <TopBar status={status} onOpenSettings={onOpenSettings} />
+      <MeetingCard onOpenSettings={onOpenSettings} />
       <ToneRow tone={tone} />
       {result ? <ResultView result={result} tone={tone} /> : <Welcome />}
       {result && <ProviderFooter result={result} />}

@@ -92,6 +92,14 @@ pub trait Engine: Send + Sync {
     /// Exact token count, when the engine can tell.
     async fn tokenize(&self, text: &str) -> Option<u32>;
     async fn health(&self) -> Health;
+    /// The engine can search the web while answering.
+    fn can_search(&self) -> bool {
+        false
+    }
+    /// A plain-text answer researched on the web, with the pages it used.
+    async fn search(&self, _system: &str, _user: &str) -> Result<(String, Vec<crate::meeting::Source>), AiError> {
+        Err(AiError::Unavailable("this engine can't search the web".into()))
+    }
 }
 
 /// The first JSON object in a model's answer, tolerating prose or code

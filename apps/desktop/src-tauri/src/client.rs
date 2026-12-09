@@ -36,6 +36,34 @@ pub struct Settings {
     pub overlay: bool,
     /// Only the dictionaries check spelling; the AI model is off and unloaded.
     pub spelling_only: bool,
+    pub meetings: MeetingSettings,
+}
+
+/// Meeting notes and captions (meeting/mod.rs).
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct MeetingSettings {
+    /// Off until the person turns it on and has seen the notice about
+    /// recording other people.
+    pub enabled: bool,
+    /// Start on every call found; else only from the tray or the panel.
+    pub auto_start: bool,
+    pub captions: bool,
+    /// The Obsidian vault folder; "" = the one Obsidian has open.
+    pub vault: String,
+    pub folder: String,
+    /// Suggest answers to questions the others ask.
+    pub answers: bool,
+    /// Let the answers search the web (with the person's Claude key).
+    pub web_search: bool,
+    /// What the person wants the answers to know: their product, clients.
+    pub background: String,
+}
+
+impl Default for MeetingSettings {
+    fn default() -> Self {
+        Self { enabled: false, auto_start: true, captions: true, vault: String::new(), folder: "Meeting Notes".into(), answers: false, web_search: false, background: String::new() }
+    }
 }
 
 impl Settings {
@@ -56,7 +84,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true, spelling_only: false }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default() }
     }
 }
 
@@ -107,6 +135,11 @@ impl Client {
         }
         if !["", "en", "pt-BR"].contains(&s.ui_language.as_str()) {
             return Err("Unknown language.".into());
+        }
+        s.meetings.vault = s.meetings.vault.trim().to_string();
+        s.meetings.folder = s.meetings.folder.trim().to_string();
+        if s.meetings.folder.is_empty() {
+            s.meetings.folder = MeetingSettings::default().folder;
         }
         s.provider = s.provider.trim().to_string();
         s.model = s.model.trim().to_string();

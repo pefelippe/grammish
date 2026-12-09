@@ -250,3 +250,36 @@ html.see-through, html.see-through body, html.see-through #root { background: tr
 .chips { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--track); font-size: 13px; }
 .chip-x { border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: 15px; line-height: 1; padding: 2px 6px; }
+
+/* Meetings: the panel's line, the settings notice, the captions window. */
+.meeting-card { margin: 0 20px 12px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 6px; }
+.notice { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--primary-tint); color: var(--ink-soft); font-size: 12px; line-height: 1.5; }
+.form-section { display: flex; flex-direction: column; gap: 16px; }
+.input.textarea { padding: 10px 12px; min-height: 88px; resize: vertical; line-height: 1.5; }
+.switch-row.disabled { opacity: 0.55; cursor: default; }
+.cc-rec { width: 10px; height: 10px; border-radius: 999px; background: #e5484d; flex: none; box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.25); animation: cc-pulse 1.6s ease-in-out infinite; }
+@keyframes cc-pulse { 50% { box-shadow: 0 0 0 6px rgba(229, 72, 77, 0); } }
+@media (prefers-reduced-motion: reduce) { .cc-rec { animation: none; } }
+
+.captions { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 4px; color: #fff; }
+.cc-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 6px 0 14px; border-radius: 12px; background: rgba(18, 20, 24, 0.86); cursor: grab; user-select: none; }
+.cc-label { font-size: 12px; font-weight: 500; color: rgba(255, 255, 255, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cc-btn { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; font-size: 12px; font-weight: 500; }
+.cc-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); }
+.cc-btn.stop { background: #e5484d; }
+.cc-btn.stop:hover { background: #cf3d42; }
+.cc-icon { width: 30px; height: 30px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.8); font-size: 18px; line-height: 1; }
+.cc-icon:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.cc-lines { padding: 10px 16px 12px; border-radius: 12px; background: rgba(18, 20, 24, 0.82); display: flex; flex-direction: column; gap: 4px; }
+.cc-line { margin: 0; font-size: 17px; line-height: 1.4; }
+.cc-line.partial { color: rgba(255, 255, 255, 0.78); }
+.cc-line.muted { color: rgba(255, 255, 255, 0.6); font-size: 14px; }
+.cc-who { display: inline-block; margin-right: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; }
+.cc-who.me { color: #8fb4ff; }
+.cc-who.others { color: #ffd38a; }
+.cc-answer { padding: 10px 14px 12px; border-radius: 12px; background: rgba(255, 255, 255, 0.97); color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); }
+.cc-answer .cc-icon { color: var(--muted); }
+.cc-answer .cc-icon:hover { background: var(--hover); color: var(--ink); }
+.cc-question { margin: 2px 0 6px; font-size: 12px; color: var(--muted); }
+.cc-answer-text { margin: 0; font-size: 15px; line-height: 1.5; }
+.cc-sources { margin: 6px 0 0; font-size: 11px; color: var(--muted); }

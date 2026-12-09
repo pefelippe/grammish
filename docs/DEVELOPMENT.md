@@ -38,6 +38,16 @@ docs/plano-local.md    the plan for running 100% locally, phase by phase
   - an audit of applied fixes, with hashes and no text.
 - **Applying a fix** (Windows): underlines over the text and a popover. Accept selects the words through UI Automation, re-checks that the focus is still in that field, and types the fix with `SendInput`, so Ctrl+Z undoes it.
 - **Kill switch:** Ctrl+Alt+G, or the tray menu, pauses everything.
+- **Meetings** (`core/src/meeting/`, `src-tauri/src/meeting/`, plan in `docs/plano-reunioes.md`):
+  - *Finding a call* (`detect.rs`, Windows): the privacy settings in the registry (`CapabilityAccessManager\ConsentStore\microphone`) list the apps using the microphone. A call app on that list (Zoom, Teams, Slack, Webex…) is a call. A browser counts only with a meeting tab open (Meet, Teams, Zoom web). Recording starts after two polls (about 4 s), and ends when the call app has been off the microphone for 60 s.
+  - *Capture* (`capture.rs`, cpal): the microphone is "You". The computer's sound, through WASAPI loopback, is "Others". Both are mixed down to 16 kHz mono in memory. Off Windows, only the microphone is captured.
+  - *Speech* (`vad.rs`): a loudness detector with an adaptive noise floor. It sends a partial every 400 ms while someone speaks, and closes the phrase after 500 ms of silence or 12 s of speech.
+  - *Transcription* (`whisper.rs`): two bundled `whisper-server` processes (whisper.cpp b5907), each on a random port on 127.0.0.1, killed with the app. Whisper base (60 MB) writes the live captions, and partials are dropped when a newer one is waiting. Whisper small (190 MB, 2 threads) transcribes each finished phrase again for the notes. whisper-server has no API key option.
+  - *Captions* (`session.rs`): the captions window shows the last lines, and a partial is rewritten in place. A line from your microphone that repeats what the others just said is speaker echo and is dropped. Whisper's filler for silence ("Obrigado.", "Thank you.") is dropped too.
+  - *Notes* (`notes.rs`, packs `notes` and `notes_merge`): the transcript goes to the gateway in parts of about 1800 tokens on the local model. The notes of the parts are then merged, 4 at a time.
+  - *Obsidian* (`obsidian.rs`): the vault comes from Settings, or from the vault Obsidian has open, read from `obsidian.json`. The note goes to `<vault>/<folder>/<YYYY-MM-DD>/<HHMM> - <title>.md`, with frontmatter, and an existing note is never overwritten.
+  - *What is kept*: the audio stays in memory. The transcript is a journal in the app's data folder (`meetings/*.jsonl`) and is deleted once the note is written. A journal left by a crash, or by a missing model, is written later.
+  - *Answers* (pack `answer`): when one of the others asks something, the gateway suggests a short reply. It uses the last 3 minutes of the conversation and what the person wrote in Settings. With Claude as the provider and web search on, Claude's web search tool runs first, and the sources come back with the answer.
 
 ## Running the desktop app (Windows, outside WSL)
 
@@ -50,6 +60,7 @@ pnpm install
 cd apps/desktop
 bash scripts/fetch-llama.sh windows   # llama-server + its DLLs into src-tauri/llama/
 bash scripts/fetch-dicts.sh           # dictionaries into src-tauri/dicts/
+bash scripts/fetch-whisper.sh windows # whisper-server + its DLLs into src-tauri/whisper/
 pnpm tauri dev
 ```
 
@@ -59,11 +70,17 @@ On first run the panel offers to download the model. To use a model server you a
 
 ```bash
 cd apps/desktop/core
-cargo test                                   # gateway, diff, protection, cache, store, download, spelling
+cargo test                                   # gateway, diff, protection, cache, store, download, spelling, meetings
 
 # The real model server and dictionaries, when you have them:
 GRAMMISH_TEST_LLAMA=/path/llama-server GRAMMISH_TEST_MODEL=/path/model.gguf \
 GRAMMISH_TEST_DICTS=../src-tauri/dicts cargo test
+
+# Meetings with the real whisper-server (scripts/fetch-whisper.sh linux) and a model
+# (ggml-base-q5_1.bin): one transcription, and live captions from a 16 kHz mono WAV
+# played in real time.
+GRAMMISH_TEST_WHISPER=../src-tauri/whisper/whisper-server GRAMMISH_TEST_WHISPER_MODEL=/path/ggml-base-q5_1.bin \
+GRAMMISH_TEST_WAV=/path/speech.wav cargo test --lib meeting -- --nocapture
 
 # The eval: 170 cases through the gateway, against a running llama-server
 cargo run --release --bin eval -- --engine http://127.0.0.1:8080 --model qwen3-4b --format b

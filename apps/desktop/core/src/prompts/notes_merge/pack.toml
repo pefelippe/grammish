@@ -1,0 +1,49 @@
+# Pacote de prompt: notes_merge (junta as anotações das partes de uma reunião longa).
+[pack]
+task = "notes_merge"
+version = "0.1.0"
+
+user_template = """
+<language>{language}</language>
+<meeting>{meeting}</meeting>
+<partials>
+{partials}
+</partials>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "summary", "decisions", "actions"],
+  "properties": {
+    "title": { "type": "string" },
+    "summary": { "type": "array", "items": { "type": "string" } },
+    "decisions": { "type": "array", "items": { "type": "string" } },
+    "actions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["task", "owner"],
+        "properties": { "task": { "type": "string" }, "owner": { "type": "string" } }
+      }
+    }
+  }
+}'''
+
+[sampling]
+temperature = 0.2
+top_k = 40
+max_tokens_factor = 0.8
+max_tokens_extra = 300
+logprobs = false
+
+[budget]
+prefix_max_tokens = 500
+context_max_tokens = 0
+sentence_max_tokens = 2400
+
+[variants.any]
+size = "any"
+language = "any"
+system = "system.md"

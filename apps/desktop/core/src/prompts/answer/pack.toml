@@ -1,0 +1,39 @@
+# Pacote de prompt: answer (sugestão de resposta a uma pergunta feita na reunião).
+[pack]
+task = "answer"
+version = "0.1.0"
+
+user_template = """
+<language>{language}</language>
+<background>
+{background}
+</background>
+<transcript>
+{transcript}
+</transcript>
+<question>{question}</question>"""
+
+schema = '''
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer"],
+  "properties": { "answer": { "type": "string" } }
+}'''
+
+[sampling]
+temperature = 0.3
+top_k = 40
+max_tokens_factor = 0.0
+max_tokens_extra = 220
+logprobs = false
+
+[budget]
+prefix_max_tokens = 400
+context_max_tokens = 1200
+sentence_max_tokens = 200
+
+[variants.any]
+size = "any"
+language = "any"
+system = "system.md"

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "captions",
+  "description": "The meeting captions window is moved by dragging its bar",
+  "windows": ["captions"],
+  "permissions": ["core:window:allow-start-dragging"]
+}

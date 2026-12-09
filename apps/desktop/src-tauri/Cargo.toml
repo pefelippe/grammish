@@ -25,6 +25,7 @@ windows = { version = "0.61", features = [
   "Win32_Foundation",
   "Win32_System_Com",
   "Win32_System_Ole",
+  "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_System_Variant",
   "Win32_UI_Accessibility",
@@ -36,3 +37,5 @@ windows = { version = "0.61", features = [
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-global-shortcut = "2"
+# Microphone and, on Windows, the computer's sound (WASAPI loopback) for meetings.
+cpal = "0.18"

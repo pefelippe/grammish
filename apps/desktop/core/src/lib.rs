@@ -4,6 +4,7 @@
 pub mod ai;
 pub mod lang;
 pub mod local;
+pub mod meeting;
 pub mod offsets;
 pub mod prompts;
 pub mod spell;

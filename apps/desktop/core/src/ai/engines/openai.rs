@@ -29,7 +29,8 @@ impl OpenAiCompatible {
             api_key,
             model: model.into(),
             size,
-            http: reqwest::Client::builder().timeout(Duration::from_secs(120)).build().expect("http client"),
+            // A safety net only: the gateway gives each task its own deadline.
+            http: reqwest::Client::builder().timeout(Duration::from_secs(900)).build().expect("http client"),
             caps: OnceCell::new(),
         }
     }

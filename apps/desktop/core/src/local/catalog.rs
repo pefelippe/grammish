@@ -41,6 +41,34 @@ pub const MODELS: [ModelEntry; 2] = [
     },
 ];
 
+/// Speech models for meetings (whisper.cpp, multilingual: pt-BR needs it).
+/// The base model writes the live captions: about 1 s for a phrase on a
+/// 6-core CPU. The small one transcribes each finished phrase again for the
+/// notes, where nobody waits.
+pub const WHISPER_LIVE: ModelEntry = ModelEntry {
+    id: "whisper-base-q5_1",
+    name: "Whisper base (Q5_1)",
+    file: "ggml-base-q5_1.bin",
+    url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin",
+    sha256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898",
+    bytes: 59_707_625,
+    min_ram_gb: 0,
+    license: "MIT",
+};
+
+pub const WHISPER_NOTES: ModelEntry = ModelEntry {
+    id: "whisper-small-q5_1",
+    name: "Whisper small (Q5_1)",
+    file: "ggml-small-q5_1.bin",
+    url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+    sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+    bytes: 190_085_487,
+    min_ram_gb: 0,
+    license: "MIT",
+};
+
+pub const WHISPER_MODELS: [&ModelEntry; 2] = [&WHISPER_LIVE, &WHISPER_NOTES];
+
 pub fn by_id(id: &str) -> Option<&'static ModelEntry> {
     MODELS.iter().find(|m| m.id == id)
 }

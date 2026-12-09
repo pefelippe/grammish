@@ -1,3 +1,4 @@
+import { listen } from "@tauri-apps/api/event";
 import { use } from "react";
 import { commands } from "./commands";
 import { createStore, useStore } from "./store";
@@ -13,7 +14,16 @@ export interface SettingsState {
 }
 
 const DEFAULTS: SettingsState = {
-  settings: { tone: "neutral", provider: "", model: "", keys: {}, ui_language: "", overlay: true, spelling_only: false },
+  settings: {
+    tone: "neutral",
+    provider: "",
+    model: "",
+    keys: {},
+    ui_language: "",
+    overlay: true,
+    spelling_only: false,
+    meetings: { enabled: false, auto_start: true, captions: true, vault: "", folder: "Meeting Notes", answers: false, web_search: false, background: "" },
+  },
   lang: "en",
 };
 
@@ -58,4 +68,15 @@ export async function saveSettings(next: Settings): Promise<Settings> {
 /** Changes only the tone (the panel's quick switch). */
 export async function setTone(tone: Tone): Promise<Settings> {
   return update(await commands.setTone(tone));
+}
+
+let syncing = false;
+
+/** Follows settings saved in another window (the panel saves, the captions window reads). */
+export function startSettingsSync() {
+  if (syncing) return;
+  syncing = true;
+  void listen<Settings>("settings", (e) => {
+    void update(e.payload);
+  });
 }

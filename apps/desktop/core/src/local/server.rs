@@ -211,7 +211,7 @@ fn backoff(crashes: u32) -> Duration {
     Duration::from_secs(2u64.pow(crashes.min(6)))
 }
 
-fn free_port() -> std::io::Result<u16> {
+pub(crate) fn free_port() -> std::io::Result<u16> {
     Ok(std::net::TcpListener::bind("127.0.0.1:0")?.local_addr()?.port())
 }
 
@@ -277,7 +277,7 @@ impl Engine for LocalServer {
 }
 
 #[cfg(windows)]
-mod job {
+pub(crate) mod job {
     //! A Job Object that kills the model server when the app goes away, even
     //! when the app crashes.
     use std::os::windows::io::AsRawHandle;
