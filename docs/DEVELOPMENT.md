@@ -88,3 +88,8 @@ cargo run --release --bin eval -- --engine http://127.0.0.1:8080 --model qwen3-4
 
 `eval/RESULTS.md` has the measured numbers and the choices they led to. CI compiles the app on Windows and macOS (`check-desktop.yml`) and runs a quick eval on the small model with a precision floor (`eval.yml`).
 
+
+## Releasing
+
+- **A full release** (Rust changed, or a new installer): bump `version` in `apps/desktop/src-tauri/tauri.conf.json` and push to main. `release-desktop.yml` builds the NSIS installer, tags `v<version>` and publishes it; installed apps update themselves. There is no tag to push: the workflow makes it, on main, so the Rust build cache carries over between releases.
+- **An interface-only change** (`apps/desktop/src`): just push to main. `release-ui.yml` builds the UI, signs it with the updater's key and uploads it to the rolling `ui` release, in about two minutes. Installed apps of that version pick it up within six hours or at the next start, without a restart (`src-tauri/src/ui_update.rs`). It only publishes while `src-tauri` and `core` are unchanged since `v<version>`; otherwise the change waits for the next full release. Settings → About shows "Interface updated (<commit>)" when one is in use.

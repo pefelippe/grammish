@@ -1,4 +1,5 @@
-import { use } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { use, useEffect, useState } from "react";
 import { useT } from "../i18n";
 import { appVersion, checkNow, installUpdate, useUpdate } from "../lib/update";
 import type { Settings } from "../lib/types";
@@ -8,6 +9,11 @@ export function UpdatesField({ draft, edit }: { draft: Settings; edit: (patch: P
   const t = useT();
   const version = use(appVersion());
   const update = useUpdate();
+  // A newer interface published on its own (ui_update.rs), if one is in use.
+  const [uiBuild, setUiBuild] = useState<string | null>(null);
+  useEffect(() => {
+    invoke<string | null>("ui_build").then(setUiBuild, () => {});
+  }, []);
 
   const status =
     update.stage === "checking" ? t.checkingUpdates
@@ -24,6 +30,7 @@ export function UpdatesField({ draft, edit }: { draft: Settings; edit: (patch: P
       <div className="row">
         <span className="grow">
           <span className="provider-name">Grammish {version}</span>
+          {uiBuild && <span className="hint block">{t.uiBuild(uiBuild.slice(0, 7))}</span>}
           {status && <span className={update.stage === "check_failed" || update.stage === "failed" ? "error-text block" : "hint block"}>{status}</span>}
         </span>
         {update.stage === "ready" || update.stage === "failed" ? (

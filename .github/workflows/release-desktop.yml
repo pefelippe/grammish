@@ -1,11 +1,15 @@
 # Builds the Windows installer, with the model server and the spelling
-# dictionaries inside, and publishes it as a GitHub release.
-# Trigger: push a tag like v0.1.0, or run it by hand from the Actions tab.
+# dictionaries inside, and publishes it as a GitHub release, tagged v<version>.
+# Trigger: push to main a change of "version" in tauri.conf.json (no tag to
+# push: the release makes it), or run it by hand from the Actions tab.
+# It runs on main, not on a tag, so the Rust build cache carries over from
+# one release to the next: a tag run can't read another tag's cache.
 name: Release desktop
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["apps/desktop/src-tauri/tauri.conf.json"]
   workflow_dispatch:
 
 permissions:
@@ -16,35 +20,62 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - uses: pnpm/action-setup@v4
+      # tauri.conf.json also changes for other reasons: release only a new version.
+      - name: Is this version released yet?
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is already released."
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - uses: actions/setup-node@v4
+      - if: steps.version.outputs.new == 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.version.outputs.new == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - if: steps.version.outputs.new == 'true'
+        uses: dtolnay/rust-toolchain@stable
 
-      - uses: swatinem/rust-cache@v2
+      - if: steps.version.outputs.new == 'true'
+        uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
+          # The same cache for every release; saved even when a build fails.
+          shared-key: release
+          cache-on-failure: true
 
-      - run: pnpm install --frozen-lockfile
+      - if: steps.version.outputs.new == 'true'
+        run: pnpm install --frozen-lockfile
 
       # The model server the app ships (pinned llama.cpp build, checksum checked).
-      - run: apps/desktop/scripts/fetch-llama.sh windows
+      - if: steps.version.outputs.new == 'true'
+        run: apps/desktop/scripts/fetch-llama.sh windows
         shell: bash
 
       # The speech-to-text server for meetings (pinned whisper.cpp build, checksum checked).
-      - run: apps/desktop/scripts/fetch-whisper.sh windows
+      - if: steps.version.outputs.new == 'true'
+        run: apps/desktop/scripts/fetch-whisper.sh windows
         shell: bash
 
       # The spelling dictionaries (pinned, checksum checked).
-      - run: apps/desktop/scripts/fetch-dicts.sh
+      - if: steps.version.outputs.new == 'true'
+        run: apps/desktop/scripts/fetch-dicts.sh
         shell: bash
 
-      - uses: tauri-apps/tauri-action@v0
+      - if: steps.version.outputs.new == 'true'
+        uses: tauri-apps/tauri-action@v0
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -53,9 +84,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: apps/desktop
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseName: Grammish ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
-          releaseBody: Windows installer for Grammish. Download Grammish-Setup-x64.exe (or the .msi), run it and start typing. No account needed; on first run the app downloads its writing model once, and your text never leaves your computer.
+          tagName: v__VERSION__
+          releaseName: Grammish v__VERSION__
+          releaseBody: Windows installer for Grammish. Download Grammish-Setup-x64.exe, run it and start typing. No account needed; on first run the app downloads its writing model once, and your text never leaves your computer.
           releaseDraft: false
           prerelease: false
           # latest.json, which installed apps read to find the new version.
@@ -65,11 +96,12 @@ jobs:
 
       # The site links to releases/latest/download/Grammish-Setup-x64.exe, so
       # every release also carries the installer under that fixed name.
-      - name: Upload the installer under a fixed name
+      - if: steps.version.outputs.new == 'true'
+        name: Upload the installer under a fixed name
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.tauri.outputs.appVersion) }}
+          TAG: v${{ steps.tauri.outputs.appVersion }}
         run: |
           setup=$(ls apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | head -n 1)
           cp "$setup" Grammish-Setup-x64.exe

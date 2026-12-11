@@ -6,6 +6,7 @@ mod meeting;
 mod models;
 mod monitor;
 mod overlay;
+mod ui_update;
 
 use checker::Paused;
 use std::sync::Arc;
@@ -106,6 +107,12 @@ pub fn run() {
     let dictate = dictation::shortcut();
     let dictation = Arc::new(dictation::Dictation::default());
     let dictation_keys = dictation.clone();
+    // The interface: built in, or a newer signed one published on its own.
+    let mut context = tauri::generate_context!();
+    let ui = ui_update::UiUpdates::load(&context);
+    let embedded = context.set_assets(Box::new(NoAssets));
+    context.set_assets(ui.assets(embedded));
+    let ui_watch = ui.clone();
     tauri::Builder::default()
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -126,6 +133,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(paused.clone())
         .manage(dictation)
+        .manage(ui)
         // Closing the panel hides it: Grammish keeps checking from the tray.
         // The captions window too: the meeting goes on.
         .on_window_event(|window, event| {
@@ -136,7 +144,7 @@ pub fn run() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::ai_usage, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion, overlay::expand_selection, overlay::fit_selection, overlay::close_selection, overlay::replace_selection, meeting::meeting_status, meeting::meeting_models, meeting::meeting_download, meeting::meeting_cancel_download, meeting::meeting_toggle, meeting::meeting_answer_now, meeting::meeting_hide_captions, meeting::meeting_show_captions, meeting::meeting_open_note, meeting::meeting_recent_notes, meeting::meeting_pick_vault, meeting::meeting_open_vault])
+        .invoke_handler(tauri::generate_handler![set_paused, open_key_page, client::get_settings, client::get_ui_language, client::save_settings, client::set_tone, client::list_providers, client::rewrite, client::explain, ai::local_status, ai::download_model, ai::cancel_download, ai::debug_info, ai::ai_usage, ai::personal, ai::add_word, ai::remove_word, ai::set_app_off, ai::record_dismiss, ai::forget_dismissed, models::list_models, overlay::apply_suggestion, overlay::dismiss_suggestion, overlay::expand_selection, overlay::fit_selection, overlay::close_selection, overlay::replace_selection, meeting::meeting_status, meeting::meeting_models, meeting::meeting_download, meeting::meeting_cancel_download, meeting::meeting_toggle, meeting::meeting_answer_now, meeting::meeting_hide_captions, meeting::meeting_show_captions, meeting::meeting_open_note, meeting::meeting_recent_notes, meeting::meeting_pick_vault, meeting::meeting_open_vault, ui_update::ui_build])
         .setup(move |app| {
             let ai = Arc::new(ai::Ai::new(app.handle()));
             app.manage(ai.clone());
@@ -160,8 +168,25 @@ pub fn run() {
             dictation::sync_shortcut(app.handle(), client.settings().dictation.enabled);
             let overlay = checker::start(app.handle().clone(), paused, client);
             app.manage(overlay);
+            ui_watch.watch(app.handle());
             Ok(())
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running Grammish");
+}
+
+/// Stands in for the built-in assets for the moment they are moved into the
+/// interface-update provider.
+struct NoAssets;
+
+impl<R: tauri::Runtime> tauri::Assets<R> for NoAssets {
+    fn get(&self, _: &tauri::utils::assets::AssetKey) -> Option<std::borrow::Cow<'_, [u8]>> {
+        None
+    }
+    fn iter(&self) -> Box<tauri::utils::assets::AssetsIter<'_>> {
+        Box::new(std::iter::empty())
+    }
+    fn csp_hashes(&self, _: &tauri::utils::assets::AssetKey) -> Box<dyn Iterator<Item = tauri::utils::assets::CspHash<'_>> + '_> {
+        Box::new(std::iter::empty())
+    }
 }

@@ -1,0 +1,88 @@
+# Publishes the desktop interface on its own, so a change that touches only
+# the UI reaches installed apps in about two minutes, without an installer
+# (src-tauri/src/ui_update.rs). Runs on pushes to main that change the UI.
+#
+# It publishes only when the Rust side (src-tauri, core) is unchanged since
+# the release of the current version: then the new interface can only call
+# commands that app already has. Otherwise it skips, and the change ships
+# with the next full release (release-desktop.yml).
+name: Release UI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/src/**"
+      - "apps/desktop/index.html"
+      - "apps/desktop/package.json"
+      - "apps/desktop/vite.config.ts"
+      - ".github/workflows/release-ui.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-ui
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check that the app side is unchanged since the release
+        id: native
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/src-tauri/tauri.conf.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if ! git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "v$version is not released yet: the next full release carries this change."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet "v$version" HEAD -- apps/desktop/src-tauri apps/desktop/core; then
+            echo "The Rust side changed since v$version: the next full release carries this change."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.native.outputs.publish == 'true'
+        uses: pnpm/action-setup@v4
+
+      - if: steps.native.outputs.publish == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - if: steps.native.outputs.publish == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - if: steps.native.outputs.publish == 'true'
+        run: pnpm --dir apps/desktop build
+
+      - if: steps.native.outputs.publish == 'true'
+        name: Pack and sign
+        env:
+          # The updater's key: the app checks the package with its public half.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          node apps/desktop/scripts/pack-ui.mjs apps/desktop/dist out "${{ steps.native.outputs.version }}" "$GITHUB_SHA"
+          pnpm --dir apps/desktop exec tauri signer sign "$PWD/out/ui.json"
+
+      # One rolling release, "ui", never marked latest: the app updater reads
+      # releases/latest, which must stay the newest full release.
+      - if: steps.native.outputs.publish == 'true'
+        name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view ui >/dev/null 2>&1 || gh release create ui --prerelease --latest=false --title "Interface updates" --notes "The desktop interface, published on its own and installed by the app. Not an installer: download Grammish from the latest release."
+          # The package and its signature first, the small file the app polls last.
+          gh release upload ui out/ui.json out/ui.json.sig --clobber
+          gh release upload ui out/ui-meta.json --clobber
