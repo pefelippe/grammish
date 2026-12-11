@@ -33,7 +33,9 @@ const CLOSE_AFTER: Duration = Duration::from_millis(400);
 const CHIP_W: f64 = 230.0;
 const CHIP_H: f64 = 44.0;
 const CARD_W: f64 = 380.0;
-const CARD_H: f64 = 280.0;
+/// The card's height before its page measures it, and the most it may take.
+const CARD_H: f64 = 150.0;
+const CARD_MAX_H: f64 = 420.0;
 const SELECTION_EVERY: Duration = Duration::from_millis(200);
 /// A selection must stay put this long before the button shows.
 const SELECTION_SETTLE: Duration = Duration::from_millis(500);
@@ -47,6 +49,8 @@ pub enum Msg {
     /// The selection button was clicked: grow it into the card.
     ExpandSelection,
     CloseSelection,
+    /// The card's page measured itself: this tall, in logical pixels.
+    FitSelection(f64),
     /// Type this over the selection.
     ReplaceSelection(String),
     /// Dictation: the id of the focused field, if it takes typing, and its app.
@@ -78,6 +82,11 @@ pub fn dismiss_suggestion(overlay: tauri::State<'_, OverlayTx>, id: u32) {
 #[tauri::command]
 pub fn expand_selection(overlay: tauri::State<'_, OverlayTx>) {
     overlay.send(Msg::ExpandSelection);
+}
+
+#[tauri::command]
+pub fn fit_selection(overlay: tauri::State<'_, OverlayTx>, height: f64) {
+    overlay.send(Msg::FitSelection(height));
 }
 
 #[tauri::command]
@@ -165,6 +174,8 @@ struct Selected {
     /// Where its window is, once shown.
     rect: Option<Rect>,
     expanded: bool,
+    /// The card's height as its page measured it, in logical pixels.
+    card_h: f64,
 }
 
 struct Open {
@@ -255,6 +266,11 @@ impl Overlay {
                 selected.expanded = true;
                 self.place_selection();
             }
+            Msg::FitSelection(height) => {
+                let Some(selected) = &mut self.selected else { return };
+                selected.card_h = height.clamp(60.0, CARD_MAX_H);
+                self.place_selection();
+            }
             Msg::CloseSelection => {
                 self.declined = self.selected.as_ref().map(|s| s.sel.text.clone());
                 self.close_selection();
@@ -328,19 +344,20 @@ impl Overlay {
                 return;
             }
             self.declined = None;
-            self.selected = Some(Selected { sel, seen_at: Instant::now(), rect: None, expanded: false });
+            self.selected = Some(Selected { sel, seen_at: Instant::now(), rect: None, expanded: false, card_h: CARD_H });
         }
     }
 
     /// Puts the button (or the card) by the selection: below its last line,
-    /// or above its first when there is no room; kept on the screen.
+    /// or above its first when there is no room; kept on the screen. The card
+    /// is as tall as its page asks, and grows away from the selection.
     fn place_selection(&mut self) {
         let Some(window) = self.app.get_webview_window(SELECTION) else { return };
         let Some(selected) = &mut self.selected else { return };
         let (Some(first), Some(last)) = (selected.sel.rects.first().copied(), selected.sel.rects.last().copied()) else { return };
         let monitor = window.monitor_from_point(last.x as f64, last.y as f64).ok().flatten();
         let scale = monitor.as_ref().map(|m| m.scale_factor()).unwrap_or(1.0);
-        let (lw, lh) = if selected.expanded { (CARD_W, CARD_H) } else { (CHIP_W, CHIP_H) };
+        let (lw, lh) = if selected.expanded { (CARD_W, selected.card_h) } else { (CHIP_W, CHIP_H) };
         let (w, h) = ((lw * scale) as i32, (lh * scale) as i32);
         let (mx, my, mw, mh) = monitor
             .as_ref()

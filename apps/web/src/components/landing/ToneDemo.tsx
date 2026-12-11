@@ -27,11 +27,11 @@ export function ToneDemo() {
   const r = REWRITES[tone];
 
   return (
-    <div className="min-w-0 flex-1 basis-[480px] rounded-3xl border border-line bg-white p-7 md:p-10">
+    <div className="w-full max-w-[480px] rounded-[10px] border-[1.5px] border-brand bg-white p-6 shadow-[0_18px_40px_-18px_rgba(22,24,29,0.35)] md:p-8">
       <p className={`${label} text-muted`}>You wrote</p>
       <p className="mt-2.5 text-ink-soft">{ORIGINAL}</p>
 
-      <div className="mt-7 grid grid-cols-3 gap-1 rounded-full bg-[#F3F1EC] p-1" role="radiogroup" aria-label="Tone">
+      <div className="mt-7 grid grid-cols-3 gap-1 rounded-full bg-selected p-1" role="radiogroup" aria-label="Tone">
         {TONES.map((t) => (
           <button
             key={t.id} role="radio" aria-checked={tone === t.id} onClick={() => setTone(t.id)}
@@ -45,8 +45,8 @@ export function ToneDemo() {
       </div>
 
       <div key={tone} className="tone-swap" aria-live="polite">
-        <p className={`${label} mt-7 text-tone`}>Rewrite · {TONES.find((t) => t.id === tone)?.label}</p>
-        <p className="mt-2.5 font-display text-[23px] leading-[1.45]">{r.text}</p>
+        <p className={`${label} mt-7 text-brand`}>Rewrite · {TONES.find((t) => t.id === tone)?.label}</p>
+        <p className="mt-2.5 text-lg leading-[1.55]">{r.text}</p>
         <p className="mt-3 text-[15px] text-muted">{r.note}</p>
       </div>
     </div>

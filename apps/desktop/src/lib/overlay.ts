@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { createStore, useStore } from "./store";
-import type { Kind, RewriteResult } from "./types";
+import type { Kind, RewriteResult, Tone } from "./types";
 import { commands, settle, type Result } from "./commands";
-import { loadSettings } from "./settings";
+import { currentSettings, setTone } from "./settings";
 
 // The windows laid over other apps (src-tauri/src/overlay.rs): the
 // underlines, and the popover with one suggestion. Rust moves them and sends
@@ -88,25 +88,27 @@ export interface SelectionState {
   view: SelectionView | null;
   kind: CardKind;
   to: TranslateTo;
+  /** The tone the card rewrites in: the saved one, changed from the card. */
+  tone: Tone;
   /** Results already asked for this selection, by kind and target, so switching back does not ask again. */
   results: Partial<Record<string, Promise<Result<RewriteResult>>>>;
   error: string;
   replacing: boolean;
 }
 
-const EMPTY: SelectionState = { view: null, kind: "review", to: "auto", results: {}, error: "", replacing: false };
+const EMPTY: SelectionState = { view: null, kind: "review", to: "auto", tone: "neutral", results: {}, error: "", replacing: false };
 export const selectionStore = createStore<SelectionState>(EMPTY);
 
-export const resultKey = (kind: CardKind, to: TranslateTo) => (kind === "review" ? "review" : `translate:${to}`);
+export const resultKey = (s: Pick<SelectionState, "kind" | "to" | "tone">) => (s.kind === "review" ? `review:${s.tone}` : `translate:${s.to}:${s.tone}`);
 
 /** Starts the result for the card's current kind, unless it is already there. */
 function withResult(s: SelectionState): SelectionState {
   const view = s.view;
   if (!view || view.mode !== "card") return s;
-  const key = resultKey(s.kind, s.to);
+  const key = resultKey(s);
   if (s.results[key]) return s;
   const translate = s.kind === "translate" ? s.to : undefined;
-  const result = settle(loadSettings().then((x) => commands.rewrite(view.text, view.app, x.settings.tone, translate)));
+  const result = settle(commands.rewrite(view.text, view.app, s.tone, translate));
   return { ...s, results: { ...s.results, [key]: result } };
 }
 
@@ -117,7 +119,7 @@ export function startSelectionBridge() {
     selectionStore.set((s) => {
       const view = e.payload;
       const same = s.view?.text === view.text;
-      const kept = same ? s : { ...EMPTY, kind: s.kind };
+      const kept = same ? s : { ...EMPTY, kind: s.kind, tone: currentSettings()?.tone ?? s.tone };
       return withResult({ ...kept, view });
     }),
   );
@@ -136,6 +138,17 @@ export function expandSelection(kind: CardKind) {
 /** Switches the open card to review, or to translate toward `to`. */
 export function showCard(kind: CardKind, to: TranslateTo = "auto") {
   selectionStore.set((s) => withResult({ ...s, kind, to, error: "" }));
+}
+
+/** Rewrites the card in another tone, and keeps it as the saved tone. */
+export function setCardTone(tone: Tone) {
+  selectionStore.set((s) => withResult({ ...s, tone, error: "" }));
+  void setTone(tone);
+}
+
+/** Tells Rust how tall the card is, so its window fits it. */
+export function fitSelection(height: number) {
+  void invoke("fit_selection", { height });
 }
 
 export function closeSelection() {

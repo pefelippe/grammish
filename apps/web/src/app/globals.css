@@ -1,22 +1,31 @@
 @import "tailwindcss";
 
-/* Tokens from /DESIGN.md */
+/* Tokens from /DESIGN.md: white surfaces, one teal action colour, category colours. */
 @theme {
-  --color-brand: #1d5fd6;
-  --color-brand-hover: #174db0;
-  --color-brand-tint: #e8f0fd;
-  --color-ink: #16181d;
-  --color-ink-soft: #4a4f5a;
-  --color-muted: #6b7280;
-  --color-line: #e7e4dd;
-  --color-canvas: #fbfaf7;
-  --color-spelling: #c42a5e;
-  --color-grammar: #c2510a;
-  --color-clarity: #1d5fd6;
-  --color-tone: #6741d9;
-  --color-success: #1f7a4d;
+  --color-brand: #027e6f;
+  --color-brand-hover: #016a5d;
+  --color-brand-tint: #eafaf9;
+  --color-headline: #0e101a;
+  --color-ink: #1c1c1c;
+  --color-ink-soft: #1f243c;
+  --color-muted: #707070;
+  --color-line: #d8d8d8;
+  --color-rule: #d9d9d9;
+  --color-canvas: #ffffff;
+  --color-ground: #fafafa;
+  --color-selected: #ebebeb;
+  --color-spelling: #ee1437;
+  --color-grammar: #ee1437;
+  --color-clarity: #4a6ede;
+  --color-tone: #5f47e5;
+  --color-success: #027e6f;
+  --color-flagged: #ffdae5;
+  --color-clarity-tint: #d2e6fe;
+  --color-upsell: #f0f3fc;
+  --color-attention: #ffbe46;
+  --color-toast: #2e2e2e;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-display: var(--font-dm-sans), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 }
 
@@ -26,10 +35,10 @@ body {
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-[10px] bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-hover disabled:opacity-50;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-[10px] border border-line bg-white px-4 py-2 text-sm font-semibold transition hover:bg-gray-50 disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-white px-4 py-2 text-sm font-semibold transition hover:bg-gray-50 disabled:opacity-50;
   }
   .btn-ghost {
     @apply rounded-md px-2 py-1 text-sm text-muted transition hover:bg-gray-100 hover:text-ink;

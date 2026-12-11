@@ -1,5 +1,4 @@
 import { Suspense, use, useEffect, useRef, useState } from "react";
-import { ToneSwitch } from "../components/ToneSwitch";
 import { UpdatesField } from "../components/UpdatesField";
 import { DebugPanel } from "../components/DebugPanel";
 import { PersonalSection } from "../components/PersonalSection";
@@ -149,11 +148,6 @@ function WritingFields({ draft, edit }: FieldsProps) {
       </section>
 
       <DictationFields draft={draft} edit={edit} />
-
-      <fieldset>
-        <legend className="eyebrow">{t.tone}</legend>
-        <ToneSwitch value={draft.tone} onChange={(tone) => edit({ tone })} />
-      </fieldset>
 
       <div className="card group">
         <label className="switch-row">

@@ -3,29 +3,33 @@ version: alpha
 name: Grammish
 description: Visual identity for Grammish, an AI writing assistant that checks your English as you type, in any app.
 colors:
-  ink: "#16181D"
-  ink-soft: "#4A4F5A"
-  muted: "#6B7280"
-  paper: "#FBFAF7"
+  ink: "#1C1C1C"
+  ink-soft: "#1F243C"
+  muted: "#707070"
+  paper: "#FAFAFA"
   surface: "#FFFFFF"
-  line: "#E7E4DD"
-  primary: "#1D5FD6"
-  primary-hover: "#174DB0"
+  line: "#D8D8D8"
+  primary: "#027E6F"
+  primary-hover: "#016A5D"
   on-primary: "#FFFFFF"
-  primary-tint: "#E8F0FD"
-  spelling: "#C42A5E"
-  grammar: "#C2510A"
-  clarity: "#1D5FD6"
-  tone: "#6741D9"
+  primary-tint: "#EAFAF9"
+  spelling: "#EE1437"
+  grammar: "#EE1437"
+  clarity: "#4A6EDE"
+  tone: "#5F47E5"
+  headline: "#0E101A"
+  attention: "#FFBE46"
+  flagged-word: "#FFDAE5"
+  clarity-highlight: "#D2E6FE"
 typography:
   display:
-    fontFamily: Fraunces
+    fontFamily: DM Sans
     fontSize: 3.5rem
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: 1.05
     letterSpacing: -0.02em
   h2:
-    fontFamily: Fraunces
+    fontFamily: DM Sans
     fontSize: 2.25rem
     fontWeight: 600
     lineHeight: 1.15
@@ -103,52 +107,53 @@ components:
 
 ## Overview
 
-**Editorial clarity.** Grammish is about writing, so the page should feel like good typesetting: a warm paper background, deep ink text, a confident serif for headlines and a quiet sans for everything else. The product itself is the hero: a real-looking text field with wavy underlines and the suggestion panel next to it. One blue accent drives every action; four semantic colors exist only to mean "spelling", "grammar", "clarity" and "tone", exactly as in the desktop app.
+**Calm white surfaces, one teal action colour.** Grammish follows the direction of the leading writing assistants: quiet white pages, near-black text, a single deep teal (#027E6F) for the one thing to do on each screen, and category colours that tie an underline to its card. Grammish keeps its own name, mark and copy. The product is the hero: real-looking popovers and text with underlines. What sets it apart is said plainly everywhere: free for good, open source, and the AI is yours to pick (a private local model, Claude or Gemini).
 
 ## Colors
 
-- **Ink (#16181D):** headlines and body text. Never pure black.
-- **Ink soft (#4A4F5A) / Muted (#6B7280):** secondary text, captions, metadata.
-- **Paper (#FBFAF7):** page background, warmer than white so white cards lift off it.
-- **Surface (#FFFFFF) and Line (#E7E4DD):** cards, panels, hairline borders.
-- **Primary (#1D5FD6):** the only interactive color: buttons, links, focus rings.
-- **Suggestion colors:** spelling #C42A5E, grammar #C2510A, clarity #1D5FD6, tone #6741D9. Used only for wavy underlines and the dot and label of suggestion cards. Never for decoration.
+- **Headline (#0E101A) / Ink (#1C1C1C):** headings and strong text.
+- **Ink soft (#1F243C):** body text. **Muted (#707070):** captions, hints, metadata (4.9:1 on white).
+- **Canvas (#FFFFFF):** pages, cards and popovers. **Ground (#FAFAFA):** the app panel and banded sections.
+- **Line (#D8D8D8):** card and field outlines. **Selected (#EBEBEB):** hover, segmented tracks.
+- **Primary (#027E6F):** the only action colour: the main button, links, focus rings, the On dot. Hover #016A5D. **Primary tint (#EAFAF9):** secondary actions and words a rewrite added.
+- **Category colours:** Correctness (spelling and grammar) #EE1437, clarity #4A6EDE, tone #5F47E5. Only for underlines, a card's kind label and the fill behind the flagged word (#FFDAE5, #D2E6FE). #EE1437 is 4.4:1 on white: fine for underlines, icons and bold labels, not for small body text.
+- **Attention (#FFBE46):** states only (paused, a missing key), never an action.
 
 ## Typography
 
-Fraunces (serif) for `display` and `h2` only: it carries the "writing" personality. Inter for all UI and body text. JetBrains Mono only for codes and keys (the device sign-in code, API key fragments). Headlines are short and sentence case.
+DM Sans 700 for headlines and big figures. Inter for all UI and body text. JetBrains Mono only for model names and keyboard shortcuts. Headlines are short and sentence case.
 
 ## Layout
 
-Max content width 1120px with 24px side padding. Sections are separated by 112px of vertical space. The hero is a two-column grid (copy left, product mock right) that stacks on mobile with the mock below the copy. Feature grids use 4 columns on desktop, 2 on tablet, 1 on mobile.
+The site: a 65px white header with a 1px rule, a centred hero (about 900px), content in a 1200px column. Feature cards sit four across with a tinted panel holding a piece of the product. Alternating rows put text beside a product mock. The app panel: white cards on Ground, one idea per card, nothing said twice.
 
 ## Elevation & Depth
 
-Mostly flat. Depth comes from white surfaces on paper plus a 1px Line border. The product mock alone gets a soft, wide shadow (0 30px 60px -20px rgba(29, 95, 214, 0.18)) so it reads as a floating window.
+Flat. White surfaces with a 1px Line border. Only what floats over other apps (popovers, the selection card) gets the soft shadow 0 18px 40px -18px rgba(22, 24, 29, 0.35).
 
 ## Shapes
 
-Rounded but not bubbly: 10px for buttons and inputs, 16px for cards and the product mock, full pills only for the eyebrow label and small badges.
+On the site, buttons have 6px corners and cards 10px. In the app, buttons, chips and segmented controls are pills, and cards and popovers 14px. The mark: a 16/64-radius teal square with a white check over a wave.
 
 ## Motion & Micro-interaction
 
-Restrained. Buttons darken in 120ms ease-out. In the hero mock, underlines and suggestion cards may fade and rise in sequence (320ms, settle curve), once, and never loop. Respect prefers-reduced-motion by showing the final state.
+Restrained. Buttons darken in 120ms. Sections fade up once as they enter. Respect prefers-reduced-motion by showing the final state.
 
 ## Voice & Content Strategy
 
-Plain, confident, short. Talk to the reader as "you". Promise only what the product does today: Windows now, macOS "coming soon". No exclamation marks, no "revolutionary", no AI hype. Explain privacy plainly (password fields are never read, one click pauses).
+Plain, confident, short. Talk to the reader as "you". Say "free" without a catch: no plans, no trial, no account. Promise only what the product does today: Windows now, macOS next. No exclamation marks or AI hype. Explain privacy plainly.
 
 ## Components
 
-- **Buttons:** `button-primary` for the single main action per section (Download for Windows, Get started); `button-secondary` for alternatives.
-- **Eyebrow pill:** `eyebrow-pill` above the hero headline.
-- **Suggestion card:** `suggestion-card` with a small dot and a `label-caps` kind label in the suggestion color, "original → replacement" and a one-line explanation.
-- **Cards:** `card` for features and steps.
+- **Buttons:** one teal primary per section ("Download *it's free*"); outlined secondary beside it.
+- **Suggestion popover:** the kind label in its category colour, the original struck through, the fix in teal bold, a teal Accept.
+- **Selection card:** Review/Translate tabs and × on top, the result with added words marked in the middle, Replace, Copy and the tone at the foot. Only as tall as its result.
+- **Cards:** white, 1px Line, 10px corners on the site.
 
 ## Do's and Don'ts
 
-- Do show the product (text with underlines + suggestion panel) above the fold.
-- Do keep one primary button per section.
-- Don't use the suggestion colors for anything but suggestions.
-- Don't use gradients, glassmorphism or stock illustrations.
+- Do keep one teal action per view; navigation and chrome stay black and grey.
+- Do give every suggestion its category colour, matching its underline.
+- Don't use teal for decoration or the category colours for anything but suggestions.
+- Don't use another product's name, logo or copy.
 - Don't claim macOS support, integrations or numbers the product doesn't have.

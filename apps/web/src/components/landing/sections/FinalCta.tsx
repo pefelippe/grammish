@@ -1,16 +1,21 @@
 import { DownloadCta } from "../DownloadCta";
-import { wrap } from "../Section";
+import { Section } from "../Section";
 
+/** Last push, beside the mark drawn large: a check over a wave. */
 export function FinalCta() {
   return (
-    <section id="download" className={`${wrap} reveal scroll-mt-24 pb-32 pt-32 text-center md:pb-40 md:pt-[200px]`}>
-      <h2 className="mx-auto max-w-[760px] font-display text-[44px] font-normal leading-[1.06] tracking-[-0.02em] md:text-[64px]">
-        Send your next message with confidence.
-      </h2>
-      <p className="mt-6 text-[19px] text-ink-soft">Free and ready in two minutes. Windows today, macOS next.</p>
-      <div className="mt-11">
-        <DownloadCta note={false} />
+    <Section id="download" className="flex flex-wrap items-center gap-12">
+      <div className="flex min-w-0 max-w-[480px] flex-[1_1_360px] flex-col gap-4">
+        <h2 className="font-display text-[38px] font-bold leading-[1.05] tracking-[-0.01em] text-headline md:text-[44px]">Fewer mistakes, starting in two minutes</h2>
+        <p className="leading-relaxed text-ink-soft">Download, run, type. Grammish updates itself.</p>
+        <DownloadCta align="start" />
       </div>
-    </section>
+      <div className="flex min-w-0 flex-[1_1_360px] justify-end">
+        <svg width="440" height="220" viewBox="0 0 440 220" className="max-w-full" role="img" aria-label="The Grammish mark: a check over a wave">
+          <path d="M140 84l50 50L300 24" fill="none" stroke="#027e6f" strokeWidth="36" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M30 186q47.5-52 95 0t95 0t95 0t95 0" fill="none" stroke="#027e6f" strokeWidth="26" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+    </Section>
   );
 }

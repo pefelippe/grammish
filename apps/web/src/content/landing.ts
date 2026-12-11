@@ -1,41 +1,53 @@
 // Copy of the landing page, kept apart from the layout so text changes don't
 // touch components. Rendering lives in components/landing/.
 
-import type { Kind } from "@/components/landing/kinds";
-
 export const NAV_LINKS = [
-  { id: "how", label: "How it works" },
-  { id: "tones", label: "Tones" },
+  { id: "features", label: "Features" },
+  { id: "ai", label: "AI models" },
+  { id: "free", label: "Free" },
   { id: "privacy", label: "Privacy" },
   { id: "faq", label: "FAQ" },
 ] as const;
 
 export const NAV_IDS = NAV_LINKS.map((l) => l.id);
 
-export const KINDS: { kind: Kind; from: string; to: string; why: string }[] = [
-  { kind: "spelling", from: "definately", to: "definitely", why: "Typos and look-alike words like their, there and they’re." },
-  { kind: "grammar", from: "She don’t agree", to: "She doesn’t agree", why: "Verb agreement, tenses, articles and prepositions." },
-  { kind: "clarity", from: "due to the fact that", to: "because", why: "Shorter phrasing that keeps exactly what you meant." },
-  { kind: "tone", from: "I need this ASAP.", to: "Could you send this by Friday?", why: "Friendlier or more formal, depending on who reads it." },
+export const AI_OPTIONS = [
+  {
+    eyebrow: "On your computer",
+    name: "Local model",
+    body: "Private and offline. Nothing you type leaves your PC. Downloads once, 1.3 to 2.5 GB.",
+    points: ["Free, no key needed", "Works without internet"],
+    main: true,
+  },
+  {
+    eyebrow: "Bring your key",
+    name: "Claude",
+    body: "The sharpest rewrites and tone. You pay Anthropic only for what you use.",
+    points: ["Your key stays on your PC", "Usage shown in the panel"],
+    main: false,
+  },
+  {
+    eyebrow: "Bring your key",
+    name: "Gemini",
+    body: "Fast and inexpensive, with a free tier from Google to start.",
+    points: ["Your key stays on your PC", "Usage shown in the panel"],
+    main: false,
+  },
 ];
 
-export const APPS = ["Slack", "Microsoft Teams", "Outlook", "Word", "Chrome", "Edge", "Notion", "Notepad", "Gmail", "Jira"];
-
-export const STEPS = [
-  { title: "Install the app", body: "It lives in a slim panel beside your work and stays out of the way until it has something useful to say." },
-  { title: "Get the model once", body: "No account, no sign-in. The first time, Grammish downloads its writing model to your computer. After that it works offline." },
-  { title: "Just write", body: "Pause for a second and suggestions appear over your text, in whatever app you’re using. Click to apply a fix, or let it go." },
-];
-
-export const PRIVACY = [
-  { title: "Your words stay on your computer", body: "The AI model runs on your own machine. Nothing you type is sent anywhere, and checks work offline." },
-  { title: "Never reads passwords", body: "Password fields and read-only pages are skipped. Only the field you’re typing in is read." },
-  { title: "Nothing you type is kept", body: "Grammish keeps counts and timings to stay fast, never the text. Your dictionary holds only the words you add." },
-  { title: "Pause in one click", body: "For 30 minutes, an hour, or until you’re ready. Nothing is read while paused." },
+export const FREE_LIST = [
+  "Spelling and grammar in any app",
+  "Clarity and tone suggestions",
+  "Rewrite in your tone",
+  "Translate English ⇄ Portuguese",
+  "Speak to write",
+  "Meeting captions and notes",
+  "Your own dictionary",
+  "Unlimited, no account",
 ];
 
 export const FAQ = [
-  { q: "Is Grammish really free?", a: "Yes, completely. No account, no plans, no card. Download it, open it, start typing." },
+  { q: "Is Grammish really free?", a: "Yes, completely. No account, no plans, no card, no word limit. It is open source under the MIT license. If you choose a cloud model with your own key, that provider bills you for what you use." },
   {
     q: "Which apps does it work in?",
     a: "Most Windows apps with a standard text field: Slack, Teams, Outlook, Word, Chrome, Edge and Notepad. Apps that draw their own text, like some games, terminals and remote desktops, can’t be read.",
@@ -59,8 +71,3 @@ export const FAQ = [
   { q: "Does it work on Mac?", a: "Not yet. Windows comes first and macOS is in the works." },
 ];
 
-export const OPEN_SOURCE = [
-  { title: "See exactly what the AI is told", path: "apps/desktop/core/src/prompts/" },
-  { title: "See how the model runs on your computer", path: "apps/desktop/core/src/local/" },
-  { title: "See how well it does, in numbers", path: "apps/desktop/core/eval/RESULTS.md" },
-];

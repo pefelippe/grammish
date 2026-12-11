@@ -46,6 +46,9 @@ export function loadSettings(): Promise<SettingsState> {
   return ready;
 }
 
+/** The settings as loaded so far, outside React. */
+export const currentSettings = () => store.get()?.settings;
+
 /** The current settings. Suspends until they are first loaded. */
 export function useSettings(): SettingsState {
   return useStore(store) ?? use(loadSettings());
