@@ -43,6 +43,8 @@ pub struct Settings {
     /// Install a new version as soon as the background check finds it, and
     /// restart. When off, the panel offers it and waits for a click.
     pub auto_update: bool,
+    /// Start with the computer, in the tray (autostart.rs).
+    pub start_with_pc: bool,
     pub meetings: MeetingSettings,
     pub dictation: DictationSettings,
 }
@@ -110,7 +112,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, auto_update: true, meetings: MeetingSettings::default(), dictation: DictationSettings::default() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, auto_update: true, start_with_pc: false, meetings: MeetingSettings::default(), dictation: DictationSettings::default() }
     }
 }
 
@@ -171,6 +173,7 @@ impl Client {
         *self.settings.lock().unwrap() = s.clone();
         self.ai.apply(&s);
         crate::dictation::sync_shortcut(app, s.dictation.enabled);
+        crate::autostart::sync(s.start_with_pc);
         let _ = app.emit("settings", &s);
         // A problem screen (no key, offline) may be fixed now: check again.
         let _ = app.emit("status", serde_json::json!({ "state": "watching", "message": "" }));

@@ -1,4 +1,5 @@
 mod ai;
+mod autostart;
 mod checker;
 mod client;
 mod dictation;
@@ -166,6 +167,12 @@ pub fn run() {
                 eprintln!("dictation window: {e}");
             }
             dictation::sync_shortcut(app.handle(), client.settings().dictation.enabled);
+            autostart::sync(client.settings().start_with_pc);
+            // The panel starts hidden (tauri.conf.json); started with the
+            // computer, it stays in the tray.
+            if !autostart::started_minimized() {
+                show_panel(app.handle());
+            }
             let overlay = checker::start(app.handle().clone(), paused, client);
             app.manage(overlay);
             ui_watch.watch(app.handle());

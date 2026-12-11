@@ -63,6 +63,7 @@ export interface Settings {
   overlay: boolean; // suggestions over the text
   spelling_only: boolean; // dictionaries only, the AI model off
   auto_update: boolean; // install new versions on their own
+  start_with_pc: boolean; // start with the computer, in the tray
   meetings: MeetingSettings;
   dictation: DictationSettings;
 }

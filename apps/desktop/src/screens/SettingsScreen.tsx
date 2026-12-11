@@ -164,6 +164,13 @@ function WritingFields({ draft, edit }: FieldsProps) {
           </span>
           <input type="checkbox" role="switch" className="switch" checked={draft.spelling_only} onChange={(e) => edit({ spelling_only: e.target.checked })} />
         </label>
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.startWithPcLabel}</span>
+            <span className="hint block">{t.startWithPcHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.start_with_pc} onChange={(e) => edit({ start_with_pc: e.target.checked })} />
+        </label>
       </div>
     </>
   );
