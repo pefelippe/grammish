@@ -16,9 +16,23 @@ pub fn detect(text: &str) -> Option<Lang> {
     }
 }
 
+/// English or Portuguese, whichever the text looks more like, even when it is
+/// too short for [`detect`] to be sure. None below four words, where even a
+/// guess is a coin toss ("valeu" reads as English), and for text with no letters.
+pub fn guess(text: &str) -> Option<Lang> {
+    if text.split_whitespace().count() < 4 {
+        return None;
+    }
+    let detector = whatlang::Detector::with_allowlist(vec![whatlang::Lang::Eng, whatlang::Lang::Por]);
+    match detector.detect_lang(text)? {
+        whatlang::Lang::Por => Some(Lang::PtBr),
+        _ => Some(Lang::En),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::detect;
+    use super::{detect, guess};
     use crate::types::Lang;
 
     #[test]
@@ -27,5 +41,13 @@ mod tests {
         assert_eq!(detect("Ontem eu fui na reunião e a gente discutiu o orçamento novo do projeto."), Some(Lang::PtBr));
         assert_eq!(detect("Ayer fui a la reunión y hablamos sobre el nuevo presupuesto del proyecto."), None);
         assert_eq!(detect("ok thx"), Some(Lang::Auto));
+    }
+
+    #[test]
+    fn guesses_short_text() {
+        assert_eq!(guess("Is this fix ready to go to the client yet?"), Some(Lang::En));
+        assert_eq!(guess("Essa correção já tá pronta pro cliente?"), Some(Lang::PtBr));
+        assert_eq!(guess("valeu"), None);
+        assert_eq!(guess("beleza, vou ver"), None);
     }
 }

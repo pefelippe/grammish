@@ -260,7 +260,12 @@ pub struct RewriteOut {
 #[tauri::command]
 pub async fn rewrite(client: tauri::State<'_, Client>, text: String, app_name: String, tone: String, translate: Option<String>) -> Result<RewriteOut, String> {
     let s = client.settings();
-    let lang = grammish_core::lang::detect(&text).unwrap_or(Lang::Auto);
+    // A short sentence is too little for a sure answer, but the rewrite needs
+    // one: sent as "auto", the model drifts into the explanation's language.
+    let lang = match grammish_core::lang::detect(&text) {
+        Some(Lang::Auto) => grammish_core::lang::guess(&text).unwrap_or(Lang::Auto),
+        other => other.unwrap_or(Lang::Auto),
+    };
     let translate_to = match translate.as_deref() {
         None | Some("") => None,
         Some("en") => Some(Lang::En),

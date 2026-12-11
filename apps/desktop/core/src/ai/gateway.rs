@@ -200,10 +200,24 @@ impl Gateway {
             ("category", Category::from_app(&req.app).as_str()),
             ("text", text),
         ]);
-        let v = self.ask(engine.as_ref(), pack, "rewrite", req.lang, user, estimate_tokens(text), cancel).await?;
-        let out: Rewrite = serde_json::from_value(v).map_err(|e| AiError::BadOutput(e.to_string()))?;
-        if out.rewrite.trim().is_empty() {
-            return Err(AiError::BadOutput("empty rewrite".into()));
+        // Revising never changes the language, only translating does: a
+        // rewrite that drifted into the other one is asked for again, once.
+        let mut out: Rewrite;
+        let mut tries = 0;
+        loop {
+            let v = self.ask(engine.as_ref(), pack, "rewrite", req.lang, user.clone(), estimate_tokens(text), cancel).await?;
+            out = serde_json::from_value(v).map_err(|e| AiError::BadOutput(e.to_string()))?;
+            if out.rewrite.trim().is_empty() {
+                return Err(AiError::BadOutput("empty rewrite".into()));
+            }
+            let drifted = req.translate_to.is_none() && req.lang != Lang::Auto && crate::lang::guess(&out.rewrite).is_some_and(|l| l != req.lang);
+            tries += 1;
+            if !drifted {
+                break;
+            }
+            if tries == 2 {
+                return Err(AiError::BadOutput("the rewrite changed the language".into()));
+            }
         }
         // Links, numbers, @mentions and code must come through unchanged. A
         // translation may write numbers the other language's way ("2,5" →
