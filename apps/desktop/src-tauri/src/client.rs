@@ -40,6 +40,9 @@ pub struct Settings {
     pub overlay: bool,
     /// Only the dictionaries check spelling; the AI model is off and unloaded.
     pub spelling_only: bool,
+    /// Install a new version as soon as the background check finds it, and
+    /// restart. When off, the panel offers it and waits for a click.
+    pub auto_update: bool,
     pub meetings: MeetingSettings,
     pub dictation: DictationSettings,
 }
@@ -107,7 +110,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, meetings: MeetingSettings::default(), dictation: DictationSettings::default() }
+        Self { tone: "neutral".into(), provider: String::new(), model: String::new(), keys: BTreeMap::new(), own_key: String::new(), ui_language: String::new(), ai_language: String::new(), overlay: true, spelling_only: false, auto_update: true, meetings: MeetingSettings::default(), dictation: DictationSettings::default() }
     }
 }
 

@@ -97,7 +97,7 @@ export function SettingsScreen({ providers, tab: firstTab, onClose }: { provider
         {tab === "about" && (
           <>
             <Suspense fallback={null}>
-              <UpdatesField />
+              <UpdatesField draft={draft} edit={edit} />
             </Suspense>
             <DebugPanel />
           </>

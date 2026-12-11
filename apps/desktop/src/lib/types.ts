@@ -62,6 +62,7 @@ export interface Settings {
   ai_language: "" | "en" | "pt-BR"; // what the AI writes for you; "" = automatic
   overlay: boolean; // suggestions over the text
   spelling_only: boolean; // dictionaries only, the AI model off
+  auto_update: boolean; // install new versions on their own
   meetings: MeetingSettings;
   dictation: DictationSettings;
 }

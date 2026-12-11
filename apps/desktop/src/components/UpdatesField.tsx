@@ -1,9 +1,10 @@
 import { use } from "react";
 import { useT } from "../i18n";
 import { appVersion, checkNow, installUpdate, useUpdate } from "../lib/update";
+import type { Settings } from "../lib/types";
 
-/** Settings row: this version, and a button to look for a newer one. */
-export function UpdatesField() {
+/** Settings: this version, a button to look for a newer one, and whether to install it on its own. */
+export function UpdatesField({ draft, edit }: { draft: Settings; edit: (patch: Partial<Settings>) => void }) {
   const t = useT();
   const version = use(appVersion());
   const update = useUpdate();
@@ -32,6 +33,15 @@ export function UpdatesField() {
             {t.checkUpdates}
           </button>
         )}
+      </div>
+      <div className="card group">
+        <label className="switch-row">
+          <span className="grow">
+            <span className="provider-name block">{t.autoUpdateLabel}</span>
+            <span className="hint block">{t.autoUpdateHint}</span>
+          </span>
+          <input type="checkbox" role="switch" className="switch" checked={draft.auto_update} onChange={(e) => edit({ auto_update: e.target.checked })} />
+        </label>
       </div>
     </div>
   );

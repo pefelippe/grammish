@@ -1,10 +1,12 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { loadSettings } from "./settings";
 import { createStore, useStore } from "./store";
 
 // Updates: checked once at start and every few hours, against latest.json on
-// the newest GitHub release. The panel shows a bar when one is ready.
+// the newest GitHub release. With automatic updates on (the default) a new
+// version is installed right away; else the panel shows a bar to install it.
 
 export type UpdateState =
   | { stage: "none" }
@@ -32,6 +34,7 @@ async function look() {
     if (!update) return;
     pending = update;
     store.set({ stage: "ready", version: update.version });
+    if ((await loadSettings()).settings.auto_update) await installUpdate();
   } catch {
     // Offline, or no release yet: try again later, silently.
   }
